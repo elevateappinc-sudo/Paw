@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { fadeUp, stagger } from "@/lib/motion";
 import { Button, Card, Input, SegmentedControl, SpotsLoader, showToast } from "@/components/ui";
 import { GoogleLogo } from "@/components/settings/GoogleLogo";
+import { AppleLogo } from "@/components/auth/AppleLogo";
 import { fetchInvite, pendingInvite } from "@/lib/api/sharing";
 
 type Tab = "login" | "register";
@@ -26,7 +27,7 @@ export function AuthPage() {
     }
   }, []);
 
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, signInWithApple } = useAuth();
   const router = useRouter();
   const reduce = useReducedMotion();
   const [tab, setTab] = useState<Tab>("login");
@@ -39,6 +40,7 @@ export function AuthPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   // Llegó desde un enlace compartido: "Andrea te compartió a Luna"
   const [invite, setInvite] = useState<{ pet: string; from: string | null } | null>(null);
 
@@ -97,6 +99,14 @@ export function AuthPage() {
     const result = await signInWithGoogle();
     if (!result.ok) setError(result.error ?? "No pudimos iniciar sesión con Google.");
     setGoogleLoading(false);
+  }
+
+  async function handleApple() {
+    setAppleLoading(true);
+    setError("");
+    const result = await signInWithApple();
+    if (!result.ok) setError(result.error ?? "No pudimos iniciar sesión con Apple.");
+    setAppleLoading(false);
   }
 
   const passwordToggle = (
@@ -159,6 +169,9 @@ export function AuthPage() {
         <motion.div className="flex flex-col gap-4" variants={fadeUp}>
           <Button size="lg" full onClick={() => void handleGoogle()} loading={googleLoading} leading={<GoogleLogo size={18} />}>
             Continuar con Google
+          </Button>
+          <Button size="lg" full variant="outline" onClick={() => void handleApple()} loading={appleLoading} leading={<AppleLogo size={18} />}>
+            Continuar con Apple
           </Button>
 
           <div className="flex items-center gap-3" role="separator" aria-label="o continúa con correo">

@@ -102,21 +102,24 @@ export function useAuth() {
     }
   }
 
-  async function signInWithGoogle(): Promise<AuthResult> {
+  /**
+   * OAuth con redirect + PKCE (Google, Apple). En nativo NO redirigimos el WebView (Google lo
+   * bloquea): abrimos el navegador del sistema con la URL y el callback vuelve a la app por
+   * App Link (ver DeepLinkHandler / appUrlOpen).
+   */
+  async function signInWithProvider(
+    provider: "google" | "apple",
+    queryParams?: Record<string, string>,
+  ): Promise<AuthResult> {
     try {
       const { Capacitor } = await import("@capacitor/core");
       const isNative = Capacitor.isNativePlatform();
 
       const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
+        provider,
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
-          queryParams: {
-            access_type: 'offline',
-            prompt: 'consent',
-          },
-          // En nativo NO redirigimos el WebView (Google lo bloquea): abrimos el navegador
-          // del sistema con la URL y el callback vuelve a la app por App Link (ver appUrlOpen).
+          queryParams,
           skipBrowserRedirect: isNative,
         },
       });
@@ -128,9 +131,17 @@ export function useAuth() {
       }
       return { ok: true }; // en web el browser redirige; en nativo vuelve por App Link
     } catch {
-      return { ok: false, error: 'Sin conexión. Verifica tu internet e intenta de nuevo.' };
+      return { ok: false, error: "Sin conexión. Verifica tu internet e intenta de nuevo." };
     }
   }
 
-  return { signUp, signIn, signOut, getSession, linkGoogleAccount, signInWithGoogle };
+  function signInWithGoogle(): Promise<AuthResult> {
+    return signInWithProvider("google", { access_type: "offline", prompt: "consent" });
+  }
+
+  function signInWithApple(): Promise<AuthResult> {
+    return signInWithProvider("apple");
+  }
+
+  return { signUp, signIn, signOut, getSession, linkGoogleAccount, signInWithGoogle, signInWithApple };
 }
