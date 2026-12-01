@@ -13,7 +13,7 @@ import { GastosChart } from "./GastosChart";
 import { GastosHero } from "./GastosHero";
 import { ConceptBreakdown } from "./ConceptBreakdown";
 import { ConceptIcon } from "./conceptIcon";
-import { byConcept, chartWindow, monthlyAverage } from "./stats";
+import { chartWindow, conceptSeries, monthByConcept, monthlyAverage } from "./stats";
 import { GastosSkeleton } from "./GastosSkeleton";
 import { MonthDetail } from "./MonthDetail";
 
@@ -49,7 +49,12 @@ export function GastosModule() {
     const current = months[months.length - 1];
     const peak = months.reduce((a, b) => (b.total > a.total ? b : a), months[0]);
     const inWindow = new Set(months.map((m) => m.month));
+    const windowGastos = petGastos.filter((g) => inWindow.has(getMonthKey(g.fecha)));
+    // Series fijas por concepto (color por posición) y su reparto por mes
+    const series = conceptSeries(windowGastos);
     return {
+      series: series.rows,
+      perMonth: monthByConcept(windowGastos, series.keyOf),
       months,
       current,
       peak,
@@ -60,7 +65,6 @@ export function GastosModule() {
       showAverage: months.filter((m) => m.total > 0).length >= 2,
       total: petGastos.reduce((s, g) => s + g.monto, 0),
       count: petGastos.length,
-      concepts: byConcept(petGastos.filter((g) => inWindow.has(getMonthKey(g.fecha)))),
     };
   }, [petGastos]);
 
@@ -121,7 +125,7 @@ export function GastosModule() {
       ) : (
         <>
           <motion.section className="flex flex-col gap-2 px-4" variants={fadeUp} aria-label="Resumen">
-            <GastosHero species={pet?.species ?? "otro"} petName={pet?.name ?? "tu mascota"} current={stats.current} peak={stats.peak} average={stats.prevAverage} />
+            <GastosHero species={pet?.species ?? "otro"} petName={pet?.name ?? "tu mascota"} current={stats.current} peak={stats.peak} average={stats.prevAverage} series={stats.series} perMonth={stats.perMonth} />
             <div className="grid grid-cols-3 gap-2">
               <InfoCell label="Promedio" value={<span className="tabular-nums">{formatCurrency(stats.average)}</span>} />
               <InfoCell label="Histórico" value={<span className="tabular-nums">{formatCurrency(stats.total)}</span>} />
@@ -134,6 +138,8 @@ export function GastosModule() {
             <Card>
               <GastosChart
                 species={pet?.species ?? "otro"}
+                series={stats.series}
+                perMonth={stats.perMonth}
                 months={stats.months}
                 average={stats.showAverage ? stats.average : 0}
                 selectedMonth={selectedMonth}
@@ -148,11 +154,11 @@ export function GastosModule() {
             </motion.section>
           )}
 
-          {!selectedMonth && stats.concepts.length > 0 && (
+          {!selectedMonth && stats.series.length > 0 && (
             <motion.section className="flex flex-col gap-3 px-4" variants={fadeUp}>
               <SectionTitle>En qué se va</SectionTitle>
               <Card>
-                <ConceptBreakdown rows={stats.concepts} />
+                <ConceptBreakdown rows={stats.series} />
               </Card>
             </motion.section>
           )}

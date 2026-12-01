@@ -50,27 +50,57 @@ export function monthlyAverage(months: MonthTotal[], exclude?: string): number {
 }
 
 export interface ConceptTotal {
+  /** Clave de la serie: el concepto, o "Otros" para el grupo */
   concepto: string;
   total: number;
   count: number;
   share: number;
+  /** Color de la serie (token `--color-chart-N`), fijo por posición */
+  color: string;
 }
 
-/** Total por concepto, de mayor a menor; a partir de `max` se agrupan en "Otros". */
-export function byConcept(gastos: Gasto[], max = 6): ConceptTotal[] {
+const OTROS = "Otros";
+export const SERIES_MAX = 6;
+
+/**
+ * Series por concepto, de mayor a menor. Un concepto llamado "Otros" y los que
+ * pasan de `max` se agrupan siempre al final en "Otros", así el color de cada
+ * concepto queda fijo (no cambia al seleccionar un mes).
+ */
+export function conceptSeries(gastos: Gasto[], max = SERIES_MAX): { rows: ConceptTotal[]; keyOf: (concepto: string) => string } {
   const map = new Map<string, { total: number; count: number }>();
   for (const g of gastos) {
     const cur = map.get(g.concepto) ?? { total: 0, count: 0 };
     map.set(g.concepto, { total: cur.total + g.monto, count: cur.count + 1 });
   }
   const grand = [...map.values()].reduce((s, v) => s + v.total, 0) || 1;
-  const rows = [...map.entries()]
-    .map(([concepto, v]) => ({ concepto, ...v, share: v.total / grand }))
-    .sort((a, b) => b.total - a.total);
-  if (rows.length <= max) return rows;
-  const rest = rows.slice(max - 1);
-  const otros = rest.reduce((acc, r) => ({ ...acc, total: acc.total + r.total, count: acc.count + r.count }), { concepto: "Otros", total: 0, count: 0, share: 0 });
-  return [...rows.slice(0, max - 1), { ...otros, share: otros.total / grand }];
+  const ranked = [...map.entries()].filter(([c]) => c !== OTROS).sort((a, b) => b[1].total - a[1].total);
+  const hasOtros = map.has(OTROS);
+  const keepCount = ranked.length + (hasOtros ? 1 : 0) <= max ? ranked.length : max - 1;
+  const kept = ranked.slice(0, keepCount);
+  const folded = [...ranked.slice(keepCount), ...(hasOtros ? [[OTROS, map.get(OTROS)!] as const] : [])];
+  const keptSet = new Set(kept.map(([c]) => c));
+
+  const rows: ConceptTotal[] = kept.map(([concepto, v]) => ({ concepto, ...v, share: v.total / grand, color: "" }));
+  if (folded.length) {
+    const total = folded.reduce((s, [, v]) => s + v.total, 0);
+    const count = folded.reduce((s, [, v]) => s + v.count, 0);
+    rows.push({ concepto: OTROS, total, count, share: total / grand, color: "" });
+  }
+  rows.forEach((r, i) => (r.color = `var(--color-chart-${i + 1})`));
+  return { rows, keyOf: (c) => (keptSet.has(c) ? c : OTROS) };
+}
+
+/** Total por mes y serie (para apilar dentro de la silueta) */
+export function monthByConcept(gastos: Gasto[], keyOf: (c: string) => string): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const g of gastos) {
+    const m = getMonthKey(g.fecha);
+    const k = keyOf(g.concepto);
+    out[m] ??= {};
+    out[m][k] = (out[m][k] ?? 0) + g.monto;
+  }
+  return out;
 }
 
 /** Mes corto en español sin punto ("nov"). */
@@ -89,4 +119,10 @@ export function compactCurrency(v: number): string {
   if (v >= 1_000_000) return `$${(v / 1_000_000).toLocaleString("es-CO", { maximumFractionDigits: 1 })} M`;
   if (v >= 1_000) return `$${Math.round(v / 1_000).toLocaleString("es-CO")} mil`;
   return `$${Math.round(v).toLocaleString("es-CO")}`;
+}
+
+/** Capas de la silueta de un mes: cada serie como fracción de `max`, en el orden fijo de las series */
+export function monthSegments(series: ConceptTotal[], perMonth: Record<string, Record<string, number>>, month: string, max: number) {
+  const m = perMonth[month] ?? {};
+  return series.map((s) => ({ value: max > 0 ? (m[s.concepto] ?? 0) / max : 0, color: s.color }));
 }

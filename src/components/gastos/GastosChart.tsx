@@ -1,13 +1,16 @@
 "use client";
 import { useState } from "react";
-import { PetSilhouette } from "@/components/ui/PetSilhouette";
+import { PetSilhouette, silhouetteLevelY } from "@/components/ui/PetSilhouette";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Species } from "@/types/db";
-import { compactCurrency, longMonth, shortMonth, type MonthTotal } from "./stats";
+import { compactCurrency, longMonth, monthSegments, shortMonth, type ConceptTotal, type MonthTotal } from "./stats";
 
 interface GastosChartProps {
   species: Species;
   months: MonthTotal[];
+  /** Series por concepto (orden y color fijos) */
+  series: ConceptTotal[];
+  perMonth: Record<string, Record<string, number>>;
   /** Promedio mensual (línea de referencia); 0 la oculta */
   average: number;
   selectedMonth: string | null;
@@ -19,14 +22,15 @@ interface GastosChartProps {
  * proporción al mes más alto (llena = el mes más caro de la ventana). Todas
  * comparten tamaño y base, así que la altura del llenado se compara de un
  * vistazo y la línea punteada del promedio las cruza a la misma altura.
- * El mes activo (seleccionado, señalado o el último) va en el tono fuerte y con su valor.
+ * Dentro de cada silueta, el gasto se apila por concepto con el mismo color
+ * de la leyenda y de "En qué se va". El mes activo lleva fondo y su valor.
  */
-export function GastosChart({ species, months, average, selectedMonth, onMonthClick }: GastosChartProps) {
+export function GastosChart({ species, months, series, perMonth, average, selectedMonth, onMonthClick }: GastosChartProps) {
   const [hover, setHover] = useState<string | null>(null);
   const last = months[months.length - 1]?.month;
   const active = hover ?? selectedMonth ?? last;
   const max = Math.max(...months.map((m) => m.total), 1);
-  const avgTop = average > 0 ? `${(1 - Math.min(1, average / max)) * 100}%` : null;
+  const avgTop = average > 0 ? `${silhouetteLevelY(species, average / max)}%` : null;
 
   const summary = `Gasto mensual de ${longMonth(months[0].month)} a ${longMonth(last)}. ${months
     .map((m) => `${shortMonth(m.month)}: ${formatCurrency(m.total)}`)
@@ -56,7 +60,7 @@ export function GastosChart({ species, months, average, selectedMonth, onMonthCl
                   {compactCurrency(m.total)}
                 </span>
                 <span className="relative block aspect-square w-full max-w-[72px]">
-                  <PetSilhouette species={species} value={m.total / max} tone={isActive ? "primary" : "accent"} delay={i * 0.06} />
+                  <PetSilhouette species={species} segments={monthSegments(series, perMonth, m.month, max)} delay={i * 0.06} />
                   {avgTop && (
                     // Todas las cajas comparten tamaño y base: los tramos forman una sola línea
                     <span className="pointer-events-none absolute -inset-x-1 border-t border-dashed border-text-secondary" style={{ top: avgTop }} aria-hidden="true" />
@@ -69,8 +73,18 @@ export function GastosChart({ species, months, average, selectedMonth, onMonthCl
             );
           })}
       </div>
+      {series.length > 1 && (
+        <ul className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1.5" aria-label="Leyenda">
+          {series.map((s) => (
+            <li key={s.concepto} className="flex items-center gap-1.5 text-small text-text-secondary">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              {s.concepto}
+            </li>
+          ))}
+        </ul>
+      )}
       {avgTop && (
-        <p className="mt-1 flex items-center justify-center gap-1.5 text-small text-text-secondary">
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-small text-text-secondary">
           <span className="w-4 border-t border-dashed border-text-secondary" aria-hidden="true" />
           Promedio {formatCurrency(average)}
         </p>
