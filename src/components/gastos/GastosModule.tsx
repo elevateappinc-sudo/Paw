@@ -125,7 +125,7 @@ export function GastosModule() {
       ) : (
         <>
           <motion.section className="flex flex-col gap-2 px-4" variants={fadeUp} aria-label="Resumen">
-            <GastosHero species={pet?.species ?? "otro"} petName={pet?.name ?? "tu mascota"} current={stats.current} peak={stats.peak} average={stats.prevAverage} series={stats.series} perMonth={stats.perMonth} />
+            <GastosHero petName={pet?.name ?? "tu mascota"} current={stats.current} peak={stats.peak} average={stats.prevAverage} series={stats.series} perMonth={stats.perMonth} />
             <div className="grid grid-cols-3 gap-2">
               <InfoCell label="Promedio" value={<span className="tabular-nums">{formatCurrency(stats.average)}</span>} />
               <InfoCell label="Histórico" value={<span className="tabular-nums">{formatCurrency(stats.total)}</span>} />
@@ -137,7 +137,6 @@ export function GastosModule() {
             <SectionTitle>Últimos 6 meses</SectionTitle>
             <Card>
               <GastosChart
-                species={pet?.species ?? "otro"}
                 series={stats.series}
                 perMonth={stats.perMonth}
                 months={stats.months}

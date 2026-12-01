@@ -3,15 +3,13 @@ import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui";
 import { PetSilhouette } from "@/components/ui/PetSilhouette";
 import { formatCurrency } from "@/lib/utils";
-import type { Species } from "@/types/db";
 import { longMonth, monthSegments, type ConceptTotal, type MonthTotal } from "./stats";
 
 interface GastosHeroProps {
-  species: Species;
   petName: string;
   /** Mes en curso */
   current: MonthTotal;
-  /** Mes más alto de la ventana (define "silueta llena") */
+  /** Mes más alto de la ventana (define "hueso lleno") */
   peak: MonthTotal;
   /** Promedio de los meses anteriores con gasto (0 si no hay) */
   average: number;
@@ -36,10 +34,10 @@ function Comparison({ total, average }: { total: number; average: number }) {
 }
 
 /**
- * Cifra del mes con la silueta de la mascota como medidor: se llena en
+ * Cifra del mes con un hueso como medidor: se llena por concepto en
  * proporción al mes más caro de los últimos meses (llena = el mes más alto).
  */
-export function GastosHero({ species, petName, current, peak, average, series, perMonth }: GastosHeroProps) {
+export function GastosHero({ petName, current, peak, average, series, perMonth }: GastosHeroProps) {
   const fill = peak.total > 0 ? current.total / peak.total : 0;
   const pct = Math.round(fill * 100);
   const isPeak = current.total > 0 && current.month === peak.month;
@@ -47,7 +45,7 @@ export function GastosHero({ species, petName, current, peak, average, series, p
   return (
     <Card className="flex items-center gap-4" aria-label="Gasto de este mes">
       <div className="flex shrink-0 flex-col items-center">
-        <PetSilhouette species={species} segments={monthSegments(series, perMonth, current.month, peak.total)} size={104} />
+        <PetSilhouette species="hueso" segments={monthSegments(series, perMonth, current.month, peak.total)} size={104} />
         <span className="mt-1 text-small tabular-nums text-text-secondary">
           {isPeak ? "Tu mes más alto" : `${pct} % del mes más alto`}
         </span>

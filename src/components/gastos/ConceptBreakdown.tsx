@@ -20,7 +20,7 @@ export function ConceptBreakdown({ rows }: { rows: ConceptTotal[] }) {
           <li key={r.concepto} className="flex items-center gap-3">
             <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-text">
               <ConceptIcon concepto={r.concepto} size={20} />
-              {/* punto con el color de la serie: enlaza el renglón con la silueta */}
+              {/* punto con el color de la serie: enlaza el renglón con el hueso */}
               <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full ring-2 ring-surface" style={{ background: r.color }} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
