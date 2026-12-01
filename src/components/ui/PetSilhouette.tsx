@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId } from "react";
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "motion/react";
 import type { Species } from "@/types/db";
 
 /**
@@ -11,18 +11,22 @@ import type { Species } from "@/types/db";
 function Shape({ species }: { species: Species }) {
   switch (species) {
     case "perro":
+      // Golden retriever sentado: cabeza ancha con stop marcado, hocico cuadrado,
+      // oreja caída, collar de pelo en el pecho y cola emplumada en el suelo
       return (
         <>
-          <ellipse cx="42" cy="70" rx="24" ry="21" />
-          <ellipse cx="57" cy="54" rx="13" ry="22" transform="rotate(14 57 54)" />
-          <circle cx="64" cy="28" r="13" />
-          <ellipse cx="78" cy="33" rx="10" ry="6.5" />
-          <circle cx="87" cy="31" r="2.6" />
-          <ellipse cx="56" cy="31" rx="5.5" ry="11.5" transform="rotate(18 56 31)" />
-          <rect x="58" y="58" width="9" height="33" rx="4.5" />
-          <ellipse cx="38" cy="89" rx="14" ry="4.5" />
-          <ellipse cx="66" cy="90.5" rx="7" ry="3.5" />
-          <path d="M20 80c-8-2-11-12-8-20 1.6 6 5 10 11 12Z" />
+          <ellipse cx="43" cy="70" rx="22" ry="20" />
+          <path d="M29 60C33 50 41 42 49 37L63 31C71 41 75 51 73 62L56 74Z" />
+          <ellipse cx="59" cy="22.5" rx="13.5" ry="11.5" />
+          <rect x="64" y="20" width="21" height="14.5" rx="6.5" />
+          <ellipse cx="84.5" cy="24" rx="3.8" ry="3.3" />
+          <ellipse cx="50.5" cy="30.5" rx="6.5" ry="11.5" transform="rotate(20 50.5 30.5)" />
+          <path d="M66 33c4 1 7.4 3 8 6.2-.6 1.4 1.6 2.4 1.2 4.4-.4 1.5 1.6 2.6 1 4.6-.4 1.5 1.3 2.8.4 4.6-.8 1.6-.4 3.2-1.6 4.4L63 60Z" />
+          <rect x="63.5" y="56" width="10" height="36" rx="5" />
+          <ellipse cx="72" cy="91.5" rx="7.5" ry="3.6" />
+          <path d="M64 66c-1.8 1.6-2.4 3.6-1.4 5.4-1.6 1.6-1.8 3.6-.6 5.4-1.2 1.8-1 3.8.4 5.2L66 82Z" />
+          <ellipse cx="43" cy="91" rx="15" ry="4" />
+          <path d="M26 80C19 82 11 86 5 92c4.5 1.6 8.5.6 11-.8 2.6 1.2 6 .8 8-1 2.6.6 5.4-.2 7-2Z" />
         </>
       );
     case "gato":
@@ -77,16 +81,69 @@ function Shape({ species }: { species: Species }) {
   }
 }
 
-/** Superficie del "líquido": borde ondulado suave a la altura `top` (0 = arriba, 100 = abajo) */
-function wavePath(top: number) {
-  const a = top <= 0.5 || top >= 99.5 ? 0 : 2.2;
-  return `M0 ${top} C 16 ${top - a}, 34 ${top + a}, 50 ${top} S 84 ${top - a}, 100 ${top} V 100 H 0 Z`;
+/** Alto real de cada silueta dentro del cuadro de 100 (arriba, abajo): 100 % de llenado = la parte más alta */
+const EXTENT: Record<Species, [number, number]> = {
+  perro: [11, 95],
+  gato: [7, 94],
+  ave: [21, 90],
+  conejo: [3, 93],
+  otro: [19, 84],
+};
+
+/** Coordenada Y (0..100 del cuadro) que corresponde a una fracción de llenado */
+export function silhouetteLevelY(species: Species, fraction: number) {
+  const [top, bottom] = EXTENT[species] ?? EXTENT.otro;
+  return bottom - Math.max(0, Math.min(1, fraction)) * (bottom - top);
+}
+
+/** Banda entre `top` y `bottom` (0 = arriba, 100 = abajo); la de arriba lleva onda */
+function bandPath(top: number, bottom: number, wave: boolean) {
+  const a = wave ? 2.2 : 0;
+  return `M0 ${top} C 16 ${top - a}, 34 ${top + a}, 50 ${top} S 84 ${top - a}, 100 ${top} V ${bottom} H 0 Z`;
+}
+
+export interface SilhouetteSegment {
+  /** Fracción del alto total (0..1) */
+  value: number;
+  /** Color CSS (token), p. ej. "var(--color-chart-1)" */
+  color: string;
+}
+
+/** Capa de color de una categoría, recortada a su franja y animada con el llenado */
+function Band({ species, from, to, color, wave, progress, id }: {
+  species: Species;
+  from: number;
+  to: number;
+  color: string;
+  wave: boolean;
+  progress: MotionValue<number>;
+  id: string;
+}) {
+  // Separación de 1,2 unidades entre capas (deja ver el fondo como divisor)
+  const d = useTransform(progress, (p) => {
+    const top = silhouetteLevelY(species, to * p);
+    // la franja de abajo llega hasta el borde del cuadro
+    const bottom = from > 0 ? silhouetteLevelY(species, from * p) - 1.2 : 100;
+    return bandPath(top, bottom, wave);
+  });
+  return (
+    <>
+      <clipPath id={id}>
+        <motion.path d={d} />
+      </clipPath>
+      <g fill={color} clipPath={`url(#${id})`}>
+        <Shape species={species} />
+      </g>
+    </>
+  );
 }
 
 export interface PetSilhouetteProps {
   species: Species;
-  /** Nivel de llenado 0..1 (se recorta a ese rango) */
-  value: number;
+  /** Nivel de llenado 0..1 (se recorta a ese rango). Se ignora si hay `segments` */
+  value?: number;
+  /** Llenado por capas (de abajo hacia arriba); su suma es el nivel total */
+  segments?: SilhouetteSegment[];
   /** Lado en px; sin valor ocupa el ancho del contenedor */
   size?: number;
   /** Color del llenado: `accent` (por defecto) o `primary` (dato destacado) */
@@ -100,35 +157,43 @@ export interface PetSilhouetteProps {
  * Medidor con forma de mascota: la silueta se llena de abajo hacia arriba según `value`.
  * Es decorativo (aria-hidden): quien lo use debe dar el valor también en texto.
  */
-export function PetSilhouette({ species, value, size, tone = "accent", delay = 0, className }: PetSilhouetteProps) {
+export function PetSilhouette({ species, value = 0, segments, size, tone = "accent", delay = 0, className }: PetSilhouetteProps) {
   const reduce = useReducedMotion();
   const id = useId().replace(/:/g, "");
-  const target = 100 - Math.max(0, Math.min(1, value)) * 100;
-  const level = useMotionValue(reduce ? target : 100);
-  const d = useTransform(level, wavePath);
+  // Progreso 0 → 1 de la animación de llenado; cada capa escala con él
+  const progress = useMotionValue(reduce ? 1 : 0);
 
   useEffect(() => {
     if (reduce) {
-      level.set(target);
+      progress.set(1);
       return;
     }
-    const controls = animate(level, target, { duration: 1.1, delay, ease: [0.3, 0, 0, 1] });
+    progress.set(0);
+    const controls = animate(progress, 1, { duration: 1.1, delay, ease: [0.3, 0, 0, 1] });
     return () => controls.stop();
-  }, [target, reduce, level, delay]);
+  }, [reduce, progress, delay, value, segments?.length]);
+
+  const fillColor = tone === "primary" ? "var(--color-primary)" : "var(--color-accent)";
+  const layers: SilhouetteSegment[] = segments?.length ? segments : [{ value, color: fillColor }];
+  const total = Math.min(1, layers.reduce((s, l) => s + Math.max(0, l.value), 0));
+  const scale = total > 0 ? total / layers.reduce((s, l) => s + Math.max(0, l.value), 0) : 0;
+  let acc = 0;
+  const bands = layers
+    .filter((l) => l.value > 0)
+    .map((l) => {
+      const from = acc;
+      acc += l.value * scale;
+      return { from, to: acc, color: l.color };
+    });
 
   return (
     <svg width={size ?? "100%"} height={size ?? "100%"} viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
-        <clipPath id={`lvl-${id}`}>
-          <motion.path d={d} />
-        </clipPath>
-      </defs>
       <g fill="var(--color-primary-soft)">
         <Shape species={species} />
       </g>
-      <g fill={tone === "primary" ? "var(--color-primary)" : "var(--color-accent)"} clipPath={`url(#lvl-${id})`} className="transition-[fill] duration-200">
-        <Shape species={species} />
-      </g>
+      {bands.map((b, i) => (
+        <Band key={i} id={`b${i}-${id}`} species={species} from={b.from} to={b.to} color={b.color} wave={i === bands.length - 1} progress={progress} />
+      ))}
     </svg>
   );
 }

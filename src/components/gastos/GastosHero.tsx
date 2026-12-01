@@ -4,7 +4,7 @@ import { Card } from "@/components/ui";
 import { PetSilhouette } from "@/components/ui/PetSilhouette";
 import { formatCurrency } from "@/lib/utils";
 import type { Species } from "@/types/db";
-import { longMonth, type MonthTotal } from "./stats";
+import { longMonth, monthSegments, type ConceptTotal, type MonthTotal } from "./stats";
 
 interface GastosHeroProps {
   species: Species;
@@ -15,6 +15,8 @@ interface GastosHeroProps {
   peak: MonthTotal;
   /** Promedio de los meses anteriores con gasto (0 si no hay) */
   average: number;
+  series: ConceptTotal[];
+  perMonth: Record<string, Record<string, number>>;
 }
 
 function Comparison({ total, average }: { total: number; average: number }) {
@@ -37,7 +39,7 @@ function Comparison({ total, average }: { total: number; average: number }) {
  * Cifra del mes con la silueta de la mascota como medidor: se llena en
  * proporción al mes más caro de los últimos meses (llena = el mes más alto).
  */
-export function GastosHero({ species, petName, current, peak, average }: GastosHeroProps) {
+export function GastosHero({ species, petName, current, peak, average, series, perMonth }: GastosHeroProps) {
   const fill = peak.total > 0 ? current.total / peak.total : 0;
   const pct = Math.round(fill * 100);
   const isPeak = current.total > 0 && current.month === peak.month;
@@ -45,7 +47,7 @@ export function GastosHero({ species, petName, current, peak, average }: GastosH
   return (
     <Card className="flex items-center gap-4" aria-label="Gasto de este mes">
       <div className="flex shrink-0 flex-col items-center">
-        <PetSilhouette species={species} value={fill} size={104} />
+        <PetSilhouette species={species} segments={monthSegments(series, perMonth, current.month, peak.total)} size={104} />
         <span className="mt-1 text-small tabular-nums text-text-secondary">
           {isPeak ? "Tu mes más alto" : `${pct} % del mes más alto`}
         </span>

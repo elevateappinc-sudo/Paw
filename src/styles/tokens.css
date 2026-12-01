@@ -73,6 +73,15 @@
   --color-pet-cielo: #4A90E2;
   --color-pet-durazno: #F08A5D;
   --color-pet-ciruela: #8E5BD0;
+  /* Series de gráficos por categoría (orden fijo; apilado de abajo hacia arriba).
+     Tonos de los colores de mascota ajustados en luminosidad y validados con el
+     validador de dataviz: CVD ΔE ≥ 17 y contraste ≥ 3:1 en claro y oscuro. */
+  --color-chart-1: #A7357F;
+  --color-chart-2: #7677FF;
+  --color-chart-3: #007D5B;
+  --color-chart-4: #A06DE4;
+  --color-chart-5: #A74817;
+  --color-chart-6: #488EE0;
 
   /* Skeleton */
   --skeleton-base: #E7ECF4;
@@ -211,6 +220,12 @@
     --color-pet-cielo: #8CB6FF;
     --color-pet-durazno: #F7A985;
     --color-pet-ciruela: #B48CEB;
+    --color-chart-1: #BF4B94;
+    --color-chart-2: #797AFF;
+    --color-chart-3: #007D5B;
+    --color-chart-4: #915ED3;
+    --color-chart-5: #D37043;
+    --color-chart-6: #2169B8;
 
     /* Skeleton */
     --skeleton-base: #1B1F28;
@@ -286,6 +301,12 @@
   --color-pet-cielo: #8CB6FF;
   --color-pet-durazno: #F7A985;
   --color-pet-ciruela: #B48CEB;
+  --color-chart-1: #BF4B94;
+  --color-chart-2: #797AFF;
+  --color-chart-3: #007D5B;
+  --color-chart-4: #915ED3;
+  --color-chart-5: #D37043;
+  --color-chart-6: #2169B8;
 
   /* Skeleton */
   --skeleton-base: #1B1F28;
