@@ -10,6 +10,10 @@ import { fadeUp, stagger } from "@/lib/motion";
 import { Button, Card, Divider, EmptyState, InfoCell, PageHeader, Row, SectionTitle, showToast } from "@/components/ui";
 import { GastoForm } from "./GastoForm";
 import { GastosChart } from "./GastosChart";
+import { GastosHero } from "./GastosHero";
+import { ConceptBreakdown } from "./ConceptBreakdown";
+import { ConceptIcon } from "./conceptIcon";
+import { byConcept, chartWindow, monthlyAverage } from "./stats";
 import { GastosSkeleton } from "./GastosSkeleton";
 import { MonthDetail } from "./MonthDetail";
 
@@ -41,15 +45,23 @@ export function GastosModule() {
   const petGastos = useMemo(() => gastos.filter((g) => g.petId === selectedPetId), [gastos, selectedPetId]);
 
   const stats = useMemo(() => {
-    const now = new Date();
-    const mk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const thisMonth = petGastos.filter((g) => getMonthKey(g.fecha) === mk);
-    const total = petGastos.reduce((s, g) => s + g.monto, 0);
-    const thisMonthTotal = thisMonth.reduce((s, g) => s + g.monto, 0);
-    const map: Record<string, number> = {};
-    for (const g of petGastos) map[g.concepto] = (map[g.concepto] ?? 0) + g.monto;
-    const topConcepto = Object.entries(map).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
-    return { total, thisMonthTotal, count: petGastos.length, topConcepto };
+    const months = chartWindow(petGastos);
+    const current = months[months.length - 1];
+    const peak = months.reduce((a, b) => (b.total > a.total ? b : a), months[0]);
+    const inWindow = new Set(months.map((m) => m.month));
+    return {
+      months,
+      current,
+      peak,
+      // Promedio de los meses anteriores (para comparar el actual) y de toda la ventana (línea del gráfico)
+      prevAverage: monthlyAverage(months, current.month),
+      average: monthlyAverage(months),
+      // La línea de promedio solo aporta si hay al menos dos meses con gasto
+      showAverage: months.filter((m) => m.total > 0).length >= 2,
+      total: petGastos.reduce((s, g) => s + g.monto, 0),
+      count: petGastos.length,
+      concepts: byConcept(petGastos.filter((g) => inWindow.has(getMonthKey(g.fecha)))),
+    };
   }, [petGastos]);
 
   const recentGastos = useMemo(() => [...petGastos].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5), [petGastos]);
@@ -108,25 +120,40 @@ export function GastosModule() {
         </div>
       ) : (
         <>
-          <motion.section className="px-4" variants={fadeUp} aria-label="Resumen">
-            <div className="grid grid-cols-2 gap-2">
-              <InfoCell label="Este mes" value={formatCurrency(stats.thisMonthTotal)} />
-              <InfoCell label="Total histórico" value={formatCurrency(stats.total)} />
-              <InfoCell label="Registros" value={String(stats.count)} />
-              <InfoCell label="Mayor gasto" value={stats.topConcepto} />
+          <motion.section className="flex flex-col gap-2 px-4" variants={fadeUp} aria-label="Resumen">
+            <GastosHero species={pet?.species ?? "otro"} petName={pet?.name ?? "tu mascota"} current={stats.current} peak={stats.peak} average={stats.prevAverage} />
+            <div className="grid grid-cols-3 gap-2">
+              <InfoCell label="Promedio" value={<span className="tabular-nums">{formatCurrency(stats.average)}</span>} />
+              <InfoCell label="Histórico" value={<span className="tabular-nums">{formatCurrency(stats.total)}</span>} />
+              <InfoCell label="Registros" value={<span className="tabular-nums">{stats.count}</span>} />
             </div>
           </motion.section>
 
           <motion.section className="flex flex-col gap-3 px-4" variants={fadeUp}>
-            <SectionTitle>Evolución mensual</SectionTitle>
+            <SectionTitle>Últimos 6 meses</SectionTitle>
             <Card>
-              <GastosChart onMonthClick={(m) => setSelectedMonth(m === selectedMonth ? null : m)} selectedMonth={selectedMonth} />
+              <GastosChart
+                species={pet?.species ?? "otro"}
+                months={stats.months}
+                average={stats.showAverage ? stats.average : 0}
+                selectedMonth={selectedMonth}
+                onMonthClick={(m) => setSelectedMonth(m === selectedMonth ? null : m)}
+              />
             </Card>
           </motion.section>
 
           {selectedMonth && (
             <motion.section className="px-4" variants={fadeUp}>
               <MonthDetail month={selectedMonth} onClose={() => setSelectedMonth(null)} />
+            </motion.section>
+          )}
+
+          {!selectedMonth && stats.concepts.length > 0 && (
+            <motion.section className="flex flex-col gap-3 px-4" variants={fadeUp}>
+              <SectionTitle>En qué se va</SectionTitle>
+              <Card>
+                <ConceptBreakdown rows={stats.concepts} />
+              </Card>
             </motion.section>
           )}
 
@@ -138,11 +165,11 @@ export function GastosModule() {
                   <div key={g.id}>
                     {i > 0 && <Divider className="ml-18 mr-0" />}
                     <Row
-                      icon={<span className="text-subtitle font-semibold">{g.concepto.charAt(0).toUpperCase()}</span>}
+                      icon={<ConceptIcon concepto={g.concepto} size={20} />}
                       iconTone="primary"
                       title={g.concepto}
                       subtitle={`${formatDate(g.fecha)} · ${g.quien}`}
-                      trailing={<span className="text-body font-semibold text-text">{formatCurrency(g.monto)}</span>}
+                      trailing={<span className="text-body font-semibold tabular-nums text-text">{formatCurrency(g.monto)}</span>}
                     />
                   </div>
                 ))}
