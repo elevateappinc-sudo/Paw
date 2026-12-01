@@ -73,6 +73,15 @@
   --color-pet-cielo: #4A90E2;
   --color-pet-durazno: #F08A5D;
   --color-pet-ciruela: #8E5BD0;
+  /* Series de gráficos por categoría: un solo matiz (azul; rosa con tono hembra)
+     en 6 pasos de luminosidad, del más fuerte (1) al más suave (6). Validados
+     como escala ordinal: luminosidad monótona, pasos ≥ 0.06 y contraste ≥ 3:1. */
+  --color-chart-1: #002D5E;
+  --color-chart-2: #003F7D;
+  --color-chart-3: #00529D;
+  --color-chart-4: #1366B9;
+  --color-chart-5: #2E7BD0;
+  --color-chart-6: #4C92E2;
 
   /* Skeleton */
   --skeleton-base: #E7ECF4;
@@ -211,6 +220,12 @@
     --color-pet-cielo: #8CB6FF;
     --color-pet-durazno: #F7A985;
     --color-pet-ciruela: #B48CEB;
+    --color-chart-1: #CEE7FF;
+    --color-chart-2: #AAD1FF;
+    --color-chart-3: #85BBFC;
+    --color-chart-4: #64A5F0;
+    --color-chart-5: #498EDF;
+    --color-chart-6: #3379C7;
 
     /* Skeleton */
     --skeleton-base: #1B1F28;
@@ -286,6 +301,12 @@
   --color-pet-cielo: #8CB6FF;
   --color-pet-durazno: #F7A985;
   --color-pet-ciruela: #B48CEB;
+  --color-chart-1: #CEE7FF;
+  --color-chart-2: #AAD1FF;
+  --color-chart-3: #85BBFC;
+  --color-chart-4: #64A5F0;
+  --color-chart-5: #498EDF;
+  --color-chart-6: #3379C7;
 
   /* Skeleton */
   --skeleton-base: #1B1F28;
@@ -360,6 +381,12 @@
    rosado claro de acento. Mismos roles que Azul sereno, validados AA.
    ========================================================================== */
 :root[data-pet-tone="rosa"] {
+  --color-chart-1: #501134;
+  --color-chart-2: #6B1C47;
+  --color-chart-3: #88285B;
+  --color-chart-4: #A23970;
+  --color-chart-5: #B94F85;
+  --color-chart-6: #CE6899;
   --color-bg: #FBF5F8;
   --color-surface: #FFFFFF;
   --color-surface-elevated: #F8EDF2;
@@ -393,6 +420,12 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-pet-tone="rosa"]:not([data-theme="light"]) {
+    --color-chart-1: #FFD8E8;
+    --color-chart-2: #F8B9D4;
+    --color-chart-3: #ED9AC0;
+    --color-chart-4: #DE7EAB;
+    --color-chart-5: #CA6596;
+    --color-chart-6: #B35081;
     --color-bg: #110C10;
     --color-surface: #1C151A;
     --color-surface-elevated: #261C23;
@@ -456,6 +489,12 @@
   }
 }
 :root[data-theme="dark"][data-pet-tone="rosa"] {
+  --color-chart-1: #FFD8E8;
+  --color-chart-2: #F8B9D4;
+  --color-chart-3: #ED9AC0;
+  --color-chart-4: #DE7EAB;
+  --color-chart-5: #CA6596;
+  --color-chart-6: #B35081;
   --color-bg: #110C10;
   --color-surface: #1C151A;
   --color-surface-elevated: #261C23;

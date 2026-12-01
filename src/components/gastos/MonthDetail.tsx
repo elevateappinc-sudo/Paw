@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { formatCurrency, formatDate, getMonthKey, getMonthLabel } from "@/lib/utils";
 import { Button, Card, Divider, Row, Tag, showToast } from "@/components/ui";
 import { GastoForm } from "./GastoForm";
+import { ConceptIcon } from "./conceptIcon";
 import type { Gasto } from "@/types";
 
 interface MonthDetailProps {
@@ -61,7 +62,7 @@ export function MonthDetail({ month, onClose }: MonthDetailProps) {
           <div key={concepto}>
             {idx > 0 && <Divider />}
             <Row
-              icon={<span className="text-body font-semibold">{concepto.charAt(0).toUpperCase()}</span>}
+              icon={<ConceptIcon concepto={concepto} size={20} />}
               iconTone="primary"
               title={concepto}
               subtitle={`${items.length} registro${items.length !== 1 ? "s" : ""}`}
