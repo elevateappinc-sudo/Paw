@@ -1,103 +1,81 @@
 "use client";
-import { useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { useStore } from "@/store";
-import { getMonthKey, getMonthLabel, formatCurrency } from "@/lib/utils";
-
-/** Paleta por tokens: cambia sola con el tema. */
-const PALETTE = ["var(--color-primary)", "var(--color-primary-text)", "var(--color-warning-text)", "var(--color-border)", "var(--color-primary-soft)", "var(--color-info-soft)"];
+import { useState } from "react";
+import { PetSilhouette } from "@/components/ui/PetSilhouette";
+import { cn, formatCurrency } from "@/lib/utils";
+import type { Species } from "@/types/db";
+import { compactCurrency, longMonth, shortMonth, type MonthTotal } from "./stats";
 
 interface GastosChartProps {
-  onMonthClick: (month: string) => void;
+  species: Species;
+  months: MonthTotal[];
+  /** Promedio mensual (línea de referencia); 0 la oculta */
+  average: number;
   selectedMonth: string | null;
+  onMonthClick: (month: string) => void;
 }
 
-function CustomTooltip({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; fill: string }[]; label?: string }) {
-  if (!active || !payload?.length) return null;
-  const total = payload.reduce((s, p) => s + (p.value || 0), 0);
-  return (
-    <div className="min-w-[160px] rounded-md border border-border bg-surface px-3 py-3 shadow-2">
-      <p className="mb-2 text-small font-semibold text-text">{label}</p>
-      {payload.map((p) => (
-        <div key={p.name} className="mb-1 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full" style={{ background: p.fill }} aria-hidden="true" />
-            <span className="text-small text-text-secondary">{p.name}</span>
-          </div>
-          <span className="text-label font-semibold text-text">{formatCurrency(p.value)}</span>
-        </div>
-      ))}
-      <div className="mt-2 flex justify-between border-t border-border pt-2">
-        <span className="text-small text-text-secondary">Total</span>
-        <span className="text-label font-semibold text-text">{formatCurrency(total)}</span>
-      </div>
-    </div>
-  );
-}
+/**
+ * Evolución mensual con siluetas: cada mes es la mascota "llenándose" en
+ * proporción al mes más alto (llena = el mes más caro de la ventana). Todas
+ * comparten tamaño y base, así que la altura del llenado se compara de un
+ * vistazo y la línea punteada del promedio las cruza a la misma altura.
+ * El mes activo (seleccionado, señalado o el último) va en el tono fuerte y con su valor.
+ */
+export function GastosChart({ species, months, average, selectedMonth, onMonthClick }: GastosChartProps) {
+  const [hover, setHover] = useState<string | null>(null);
+  const last = months[months.length - 1]?.month;
+  const active = hover ?? selectedMonth ?? last;
+  const max = Math.max(...months.map((m) => m.total), 1);
+  const avgTop = average > 0 ? `${(1 - Math.min(1, average / max)) * 100}%` : null;
 
-export function GastosChart({ onMonthClick, selectedMonth }: GastosChartProps) {
-  const { gastos, selectedPetId } = useStore();
-
-  const petGastos = useMemo(() => gastos.filter((g) => g.petId === selectedPetId), [gastos, selectedPetId]);
-
-  const { data, allConceptos } = useMemo(() => {
-    const monthMap: Record<string, Record<string, number>> = {};
-    for (const g of petGastos) {
-      const mk = getMonthKey(g.fecha);
-      if (!monthMap[mk]) monthMap[mk] = {};
-      monthMap[mk][g.concepto] = (monthMap[mk][g.concepto] ?? 0) + g.monto;
-    }
-    const usedConceptos = [...new Set(petGastos.map((g) => g.concepto))];
-    const months = Object.keys(monthMap).sort();
-    const data = months.map((m) => ({ month: m, label: getMonthLabel(m), ...monthMap[m] }));
-    return { data, allConceptos: usedConceptos };
-  }, [petGastos]);
-
-  if (data.length === 0) {
-    return (
-      <div className="flex h-40 flex-col items-center justify-center gap-1 rounded-md bg-surface-elevated">
-        <p className="text-body font-semibold text-text-secondary">Sin datos todavía</p>
-        <p className="text-small text-text-secondary">Agrega gastos para ver el gráfico</p>
-      </div>
-    );
-  }
+  const summary = `Gasto mensual de ${longMonth(months[0].month)} a ${longMonth(last)}. ${months
+    .map((m) => `${shortMonth(m.month)}: ${formatCurrency(m.total)}`)
+    .join(", ")}.${average > 0 ? ` Promedio ${formatCurrency(average)}.` : ""}`;
 
   return (
-    <div>
-      <ResponsiveContainer width="100%" height={200}>
-        <BarChart
-          data={data}
-          barGap={3}
-          onClick={(d: unknown) => {
-            const dd = d as { activePayload?: { payload: { month: string } }[] } | null;
-            if (dd?.activePayload?.[0]) onMonthClick(dd.activePayload[0].payload.month);
-          }}
-        >
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--color-text-secondary)", fontWeight: 600 }} axisLine={false} tickLine={false} />
-          <YAxis
-            tick={{ fontSize: 10, fill: "var(--color-text-secondary)" }}
-            axisLine={false}
-            tickLine={false}
-            tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`}
-            width={36}
-          />
-          <Tooltip content={<CustomTooltip />} cursor={{ fill: "var(--color-surface-elevated)" }} />
-          {allConceptos.map((concepto, i) => (
-            <Bar
-              key={concepto}
-              dataKey={concepto}
-              stackId="a"
-              fill={PALETTE[i % PALETTE.length]}
-              radius={i === allConceptos.length - 1 ? [5, 5, 0, 0] : [0, 0, 0, 0]}
-            >
-              {data.map((entry) => (
-                <Cell key={entry.month} opacity={selectedMonth && entry.month !== selectedMonth ? 0.3 : 1} />
-              ))}
-            </Bar>
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-      <p className="mt-1 text-center text-small text-text-secondary">Toca un mes para ver el detalle</p>
-    </div>
+    <figure className="m-0">
+      <p className="sr-only">{summary}</p>
+      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${months.length}, minmax(0, 1fr))` }}>
+          {months.map((m, i) => {
+            const isActive = m.month === active;
+            return (
+              <button
+                key={m.month}
+                type="button"
+                aria-label={`${longMonth(m.month)}: ${formatCurrency(m.total)}. Ver detalle`}
+                aria-pressed={selectedMonth === m.month}
+                onClick={() => onMonthClick(m.month)}
+                onPointerEnter={(e) => e.pointerType === "mouse" && setHover(m.month)}
+                onPointerLeave={() => setHover(null)}
+                className={cn(
+                  "flex min-h-11 flex-col items-center rounded-md px-0.5 pt-1 pb-1.5 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                  isActive && "bg-surface-elevated",
+                )}
+              >
+                <span className={cn("h-5 text-small font-semibold tabular-nums text-text", !isActive && "invisible")} aria-hidden="true">
+                  {compactCurrency(m.total)}
+                </span>
+                <span className="relative block aspect-square w-full max-w-[72px]">
+                  <PetSilhouette species={species} value={m.total / max} tone={isActive ? "primary" : "accent"} delay={i * 0.06} />
+                  {avgTop && (
+                    // Todas las cajas comparten tamaño y base: los tramos forman una sola línea
+                    <span className="pointer-events-none absolute -inset-x-1 border-t border-dashed border-text-secondary" style={{ top: avgTop }} aria-hidden="true" />
+                  )}
+                </span>
+                <span className={cn("mt-1 text-small", isActive ? "font-semibold text-text" : "text-text-secondary")} aria-hidden="true">
+                  {shortMonth(m.month)}
+                </span>
+              </button>
+            );
+          })}
+      </div>
+      {avgTop && (
+        <p className="mt-1 flex items-center justify-center gap-1.5 text-small text-text-secondary">
+          <span className="w-4 border-t border-dashed border-text-secondary" aria-hidden="true" />
+          Promedio {formatCurrency(average)}
+        </p>
+      )}
+      <figcaption className="mt-1 text-center text-small text-text-secondary">Toca un mes para ver el detalle</figcaption>
+    </figure>
   );
 }
