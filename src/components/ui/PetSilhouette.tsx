@@ -8,8 +8,14 @@ import type { Species } from "@/types/db";
  * Mismo lenguaje geométrico que `PetSilhouetteLoader`: elipses y trazos redondeados.
  * Todas las formas se pintan con `fill` del grupo padre.
  */
-function Shape({ species }: { species: Species }) {
+/** Formas disponibles: la de cada especie y el hueso (medidor neutro) */
+export type SilhouetteShape = Species | "hueso";
+
+function Shape({ species }: { species: SilhouetteShape }) {
   switch (species) {
+    case "hueso":
+      // Hueso vertical: dos nudos arriba y dos abajo unidos por la caña
+      return <path d="M39 5.5a10.5 10.5 0 0 1 11 6.4 10.5 10.5 0 0 1 11-6.4 10.5 10.5 0 0 1 4 19.6V75a10.5 10.5 0 0 1-4 19.6 10.5 10.5 0 0 1-11-6.4 10.5 10.5 0 0 1-11 6.4A10.5 10.5 0 0 1 35 75V25.1A10.5 10.5 0 0 1 39 5.5Z" />;
     case "perro":
       // Golden retriever sentado: cabeza ancha con stop marcado, hocico cuadrado,
       // oreja caída, collar de pelo en el pecho y cola emplumada en el suelo
@@ -82,7 +88,8 @@ function Shape({ species }: { species: Species }) {
 }
 
 /** Alto real de cada silueta dentro del cuadro de 100 (arriba, abajo): 100 % de llenado = la parte más alta */
-const EXTENT: Record<Species, [number, number]> = {
+const EXTENT: Record<SilhouetteShape, [number, number]> = {
+  hueso: [5.5, 94.6],
   perro: [11, 95],
   gato: [7, 94],
   ave: [21, 90],
@@ -91,7 +98,7 @@ const EXTENT: Record<Species, [number, number]> = {
 };
 
 /** Coordenada Y (0..100 del cuadro) que corresponde a una fracción de llenado */
-export function silhouetteLevelY(species: Species, fraction: number) {
+export function silhouetteLevelY(species: SilhouetteShape, fraction: number) {
   const [top, bottom] = EXTENT[species] ?? EXTENT.otro;
   return bottom - Math.max(0, Math.min(1, fraction)) * (bottom - top);
 }
@@ -111,7 +118,7 @@ export interface SilhouetteSegment {
 
 /** Capa de color de una categoría, recortada a su franja y animada con el llenado */
 function Band({ species, from, to, color, wave, progress, id }: {
-  species: Species;
+  species: SilhouetteShape;
   from: number;
   to: number;
   color: string;
@@ -139,7 +146,7 @@ function Band({ species, from, to, color, wave, progress, id }: {
 }
 
 export interface PetSilhouetteProps {
-  species: Species;
+  species: SilhouetteShape;
   /** Nivel de llenado 0..1 (se recorta a ese rango). Se ignora si hay `segments` */
   value?: number;
   /** Llenado por capas (de abajo hacia arriba); su suma es el nivel total */

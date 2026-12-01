@@ -2,11 +2,9 @@
 import { useState } from "react";
 import { PetSilhouette, silhouetteLevelY } from "@/components/ui/PetSilhouette";
 import { cn, formatCurrency } from "@/lib/utils";
-import type { Species } from "@/types/db";
 import { compactCurrency, longMonth, monthSegments, shortMonth, type ConceptTotal, type MonthTotal } from "./stats";
 
 interface GastosChartProps {
-  species: Species;
   months: MonthTotal[];
   /** Series por concepto (orden y color fijos) */
   series: ConceptTotal[];
@@ -18,19 +16,19 @@ interface GastosChartProps {
 }
 
 /**
- * Evolución mensual con siluetas: cada mes es la mascota "llenándose" en
+ * Evolución mensual con huesos: cada mes es un hueso "llenándose" en
  * proporción al mes más alto (llena = el mes más caro de la ventana). Todas
  * comparten tamaño y base, así que la altura del llenado se compara de un
  * vistazo y la línea punteada del promedio las cruza a la misma altura.
- * Dentro de cada silueta, el gasto se apila por concepto con el mismo color
+ * Dentro de cada hueso, el gasto se apila por concepto con el mismo color
  * de la leyenda y de "En qué se va". El mes activo lleva fondo y su valor.
  */
-export function GastosChart({ species, months, series, perMonth, average, selectedMonth, onMonthClick }: GastosChartProps) {
+export function GastosChart({ months, series, perMonth, average, selectedMonth, onMonthClick }: GastosChartProps) {
   const [hover, setHover] = useState<string | null>(null);
   const last = months[months.length - 1]?.month;
   const active = hover ?? selectedMonth ?? last;
   const max = Math.max(...months.map((m) => m.total), 1);
-  const avgTop = average > 0 ? `${silhouetteLevelY(species, average / max)}%` : null;
+  const avgTop = average > 0 ? `${silhouetteLevelY("hueso", average / max)}%` : null;
 
   const summary = `Gasto mensual de ${longMonth(months[0].month)} a ${longMonth(last)}. ${months
     .map((m) => `${shortMonth(m.month)}: ${formatCurrency(m.total)}`)
@@ -60,7 +58,7 @@ export function GastosChart({ species, months, series, perMonth, average, select
                   {compactCurrency(m.total)}
                 </span>
                 <span className="relative block aspect-square w-full max-w-[72px]">
-                  <PetSilhouette species={species} segments={monthSegments(series, perMonth, m.month, max)} delay={i * 0.06} />
+                  <PetSilhouette species="hueso" segments={monthSegments(series, perMonth, m.month, max)} delay={i * 0.06} />
                   {avgTop && (
                     // Todas las cajas comparten tamaño y base: los tramos forman una sola línea
                     <span className="pointer-events-none absolute -inset-x-1 border-t border-dashed border-text-secondary" style={{ top: avgTop }} aria-hidden="true" />
