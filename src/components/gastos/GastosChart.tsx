@@ -21,7 +21,7 @@ interface GastosChartProps {
  * comparten tamaño y base, así que la altura del llenado se compara de un
  * vistazo y la línea punteada del promedio las cruza a la misma altura.
  * Dentro de cada hueso, el gasto se apila por concepto con el mismo color
- * de la leyenda y de "En qué se va". El mes activo lleva fondo y su valor.
+ * de "En qué se va". Cada mes muestra su total; el activo va resaltado.
  */
 export function GastosChart({ months, series, perMonth, average, selectedMonth, onMonthClick }: GastosChartProps) {
   const [hover, setHover] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function GastosChart({ months, series, perMonth, average, selectedMonth, 
                   isActive && "bg-surface-elevated",
                 )}
               >
-                <span className={cn("h-5 text-small font-semibold tabular-nums text-text", !isActive && "invisible")} aria-hidden="true">
+                <span className={cn("h-5 whitespace-nowrap text-small tabular-nums", isActive ? "font-semibold text-text" : "text-text-secondary")} aria-hidden="true">
                   {compactCurrency(m.total)}
                 </span>
                 <span className="relative block aspect-square w-full max-w-[72px]">
@@ -71,16 +71,6 @@ export function GastosChart({ months, series, perMonth, average, selectedMonth, 
             );
           })}
       </div>
-      {series.length > 1 && (
-        <ul className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1.5" aria-label="Leyenda">
-          {series.map((s) => (
-            <li key={s.concepto} className="flex items-center gap-1.5 text-small text-text-secondary">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
-              {s.concepto}
-            </li>
-          ))}
-        </ul>
-      )}
       {avgTop && (
         <p className="mt-2 flex items-center justify-center gap-1.5 text-small text-text-secondary">
           <span className="w-4 border-t border-dashed border-text-secondary" aria-hidden="true" />
