@@ -7,7 +7,7 @@ import { useStore } from "@/store";
 import { useActivePet } from "@/hooks/useActivePet";
 import { formatCurrency, formatDate, getMonthKey } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
-import { Button, Card, Divider, EmptyState, InfoCell, PageHeader, Row, SectionTitle, showToast } from "@/components/ui";
+import { Button, Card, Divider, EmptyState, InfoCell, PageHeader, Row, SectionTitle, SegmentedControl, showToast } from "@/components/ui";
 import { GastoForm } from "./GastoForm";
 import { GastosChart } from "./GastosChart";
 import { GastosHero } from "./GastosHero";
@@ -17,6 +17,14 @@ import { chartWindow, conceptSeries, monthByConcept, monthlyAverage } from "./st
 import { GastosSkeleton } from "./GastosSkeleton";
 import { MonthDetail } from "./MonthDetail";
 
+/** Rango del gráfico, en meses */
+type Rango = "3" | "6" | "12";
+const RANGOS: { value: Rango; label: string }[] = [
+  { value: "3", label: "3 meses" },
+  { value: "6", label: "6 meses" },
+  { value: "12", label: "1 año" },
+];
+
 export function GastosModule() {
   const { gastos, selectedPetId, fetchGastos, loadingExpenses } = useStore();
   const { pet } = useActivePet();
@@ -25,6 +33,7 @@ export function GastosModule() {
   const reduce = useReducedMotion();
   const [showForm, setShowForm] = useState(() => params.get("nuevo") === "1");
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [rango, setRango] = useState<Rango>("6");
   const [error, setError] = useState(false);
 
   const fetchData = useCallback(async () => {
@@ -45,7 +54,7 @@ export function GastosModule() {
   const petGastos = useMemo(() => gastos.filter((g) => g.petId === selectedPetId), [gastos, selectedPetId]);
 
   const stats = useMemo(() => {
-    const months = chartWindow(petGastos);
+    const months = chartWindow(petGastos, Number(rango));
     const current = months[months.length - 1];
     const peak = months.reduce((a, b) => (b.total > a.total ? b : a), months[0]);
     const inWindow = new Set(months.map((m) => m.month));
@@ -58,15 +67,13 @@ export function GastosModule() {
       months,
       current,
       peak,
-      // Promedio de los meses anteriores (para comparar el actual) y de toda la ventana (línea del gráfico)
+      // Promedio de los meses anteriores (para comparar el actual) y de toda la ventana
       prevAverage: monthlyAverage(months, current.month),
       average: monthlyAverage(months),
-      // La línea de promedio solo aporta si hay al menos dos meses con gasto
-      showAverage: months.filter((m) => m.total > 0).length >= 2,
       total: petGastos.reduce((s, g) => s + g.monto, 0),
       count: petGastos.length,
     };
-  }, [petGastos]);
+  }, [petGastos, rango]);
 
   const recentGastos = useMemo(() => [...petGastos].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5), [petGastos]);
 
@@ -134,13 +141,22 @@ export function GastosModule() {
           </motion.section>
 
           <motion.section className="flex flex-col gap-3 px-4" variants={fadeUp}>
-            <SectionTitle>Últimos 6 meses</SectionTitle>
-            <Card>
+            <SectionTitle>Evolución</SectionTitle>
+            <Card className="flex flex-col gap-4">
+              <SegmentedControl
+                ariaLabel="Rango del gráfico"
+                size="sm"
+                options={RANGOS}
+                value={rango}
+                onChange={(v) => {
+                  setRango(v);
+                  setSelectedMonth(null);
+                }}
+              />
               <GastosChart
                 series={stats.series}
                 perMonth={stats.perMonth}
                 months={stats.months}
-                average={stats.showAverage ? stats.average : 0}
                 selectedMonth={selectedMonth}
                 onMonthClick={(m) => setSelectedMonth(m === selectedMonth ? null : m)}
               />
