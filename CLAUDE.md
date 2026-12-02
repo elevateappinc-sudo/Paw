@@ -3,16 +3,29 @@
 App de cuidado de mascotas (**PFM**: pet family management). **Single-tenant** — una sola
 marca, un solo dominio, un solo bundle. **No** es multi-tenant/white-label como Gym.
 
-> ## 📱 Es un PWA (Next.js), NO Capacitor (todavía)
+> ## 📱 PWA **y** app nativa (Capacitor)
 >
-> Hoy Paw es una **web app / PWA** (Next.js 15 App Router) que se despliega en **Vercel** y
-> se instala desde el navegador ("Añadir a pantalla de inicio"). El OAuth de iOS está
-> resuelto por **redirect + PKCE** (ver `docs/ios-pwa-oauth-spike.md`), no por app nativa.
+> Paw es una **web app / PWA** (Next.js 15 App Router) desplegada en **Vercel**, y además
+> está **envuelta con Capacitor** para las tiendas:
 >
-> Para llegar a **App Store / Play** hace falta **envolver el PWA con Capacitor** (u otro
-> wrapper). Eso **aún no está montado**. La guía del camino está en
-> [`.claude/capacitor-build.md`](.claude/capacitor-build.md) — y OJO: con Next.js el setup
-> es distinto al de Gym (que es Vite). No copiar el flujo de Gym tal cual.
+> | Plataforma | Estado |
+> |---|---|
+> | **Android** | `android/` en el repo · **v1.0 enviada a Google Play** el 2026-11-23 (CO + PE) |
+> | **iOS** | `ios/` **no existe todavía** — hay que crearlo con `cap add ios` en una Mac |
+>
+> **Diferencia de fondo con Gym-Users:** `capacitor.config.ts` define `server.url`, así que
+> el binario es **un contenedor** que abre una WebView contra `https://paw.elevateapp.co`.
+> El HTML/JS **no viaja dentro del binario**: un deploy a ese dominio llega a los usuarios
+> de las tiendas sin resubir nada. Y si producción se cae, la app se cae.
+>
+> El OAuth (Google **y** Apple) va por **redirect + PKCE**: en web redirige el navegador;
+> en nativo abre el navegador del sistema y vuelve por App Link (Android) / universal link
+> (iOS). Ver `docs/deeplinks-oauth.md` y `src/components/auth/DeepLinkHandler.tsx`.
+>
+> Guía de tiendas: [`docs/publicar-a-tiendas.md`](docs/publicar-a-tiendas.md).
+> Camino del build nativo: [`.claude/capacitor-build.md`](.claude/capacitor-build.md) —
+> OJO: con Next.js el setup es distinto al de Gym (que es Vite). No copiar el flujo de Gym
+> tal cual.
 
 > ## 🧭 Reglas de trabajo (leer antes de commitear / desplegar)
 >

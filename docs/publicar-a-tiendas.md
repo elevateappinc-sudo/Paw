@@ -145,22 +145,73 @@ Las credenciales de revisión van a la bóveda local, **nunca al repo**.
 
 ## 6. iOS
 
-Sin publicar todavía. Cuando toque, aplica todo lo de
-`Gym-Infra/docs/manuales/publicar-app-a-tiendas.md` §11, más:
+Sin publicar todavia, y el proyecto `ios/` **no existe en el repo**: hay que crearlo con
+`npx cap add ios` **en una Mac** (desde Windows se rompe el `Package.swift`).
 
-- Las capturas de Play **no sirven**: App Store exige 1290×2796 exactos.
-- Capturar a 430×932 (puntos lógicos del iPhone 16 Pro Max) y escalar ×3. A 1290 de ancho
-  directo, la web renderiza su layout de **escritorio** y no parece un teléfono.
-- El equivalente de los App Links son los *universal links*: se declaran en
-  `ios/App/App/App.entitlements` (`applinks:paw.elevateapp.co`) y requieren servir
-  `/.well-known/apple-app-site-association` — **otra ruta de Next por crear**.
+Aplica todo lo de `Gym-Infra/docs/manuales/publicar-app-a-tiendas.md` §11, mas lo propio
+de Paw:
 
----
+### Universal links: el equivalente de assetlinks.json
+
+Se declaran en `ios/App/App/App.entitlements` (`applinks:paw.elevateapp.co`) **y** requieren
+servir `/.well-known/apple-app-site-association`. Esa ruta ya existe en Next, hermana de la
+de Android:
+
+> `src/app/.well-known/apple-app-site-association/route.ts`
+
+Declara `VCKJSHHNDM.com.elevate.paw` sobre `/auth/callback`, las mismas rutas que el
+`intent-filter` del `AndroidManifest.xml`.
+
+**Lo necesitan los DOS proveedores de OAuth.** Desde el login con Apple, Google y Apple
+comparten `signInWithProvider` en `src/hooks/useAuth.ts`: ambos salen al navegador del
+sistema y vuelven por universal link.
+
+> ⚠️ **Hay que desplegarlo ANTES de compilar el binario.** Apple lee ese archivo desde su
+> propio CDN al instalar la app; si no esta publicado, el universal link no verifica aunque
+> el `.ipa` este bien firmado. Es el mismo tipo de trampa que la huella de Play App Signing
+> en Android.
+
+```bash
+curl -sI https://paw.elevateapp.co/.well-known/apple-app-site-association
+# esperado: 200 · Content-Type: application/json · SIN cabecera Location
+```
+
+### Permisos del Info.plist
+
+Solo **dos**, y conviene no agregar mas: un permiso declarado y no usado es motivo de
+rechazo.
+
+| Permiso | Por que |
+|---|---|
+| `NSLocationWhenInUseUsageDescription` | `getCurrentPosition` en explorar, perdidas, negocios y eventos |
+| `NSPhotoLibraryUsageDescription` | `<input type="file" accept="image/*">` en galeria y fotos de mascota |
+
+**No va `NSCameraUsageDescription`**: no hay `getUserMedia` ni plugin de camara, y los
+inputs de archivo no usan `capture`. Como referencia, Android declara unicamente
+`INTERNET` y paso revision de Play.
+
+### Dispositivo: solo iPhone
+
+Compilar con `TARGETED_DEVICE_FAMILY = 1`. Con `1,2` (iPhone+iPad) Apple **exige capturas
+de iPad** — a Gym le costo un ciclo de revision. Paw es una WebView de layout movil, en
+iPad se veria estirada.
+
+### Capturas
+
+Las de Play **no sirven**. App Store ya **no acepta** `1242x2688`; los tamanos validos de
+iPhone son:
+
+```
+2556 x 1179   ·   1179 x 2556   ·   2622 x 1206   ·   1206 x 2622
+```
+
+Capturar a viewport `393x852` con `deviceScaleFactor 3`. A 1290 de ancho directo la web
+renderiza su layout de **escritorio** y no parece un telefono.
 
 ## Estado actual
 
 | | |
 |---|---|
 | Google Play | **enviada a revisión** (2026-11-23), v1.0 `versionCode 1`, CO + PE, 100% |
-| App Store | sin empezar |
+| App Store | ruta AASA lista (PR #65); falta crear `ios/` en una Mac y compilar |
 | assetlinks | 3 huellas publicadas y validadas contra Google ✅ |
