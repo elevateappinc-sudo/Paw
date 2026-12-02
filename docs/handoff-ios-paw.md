@@ -65,10 +65,55 @@ automática Xcode genera el provisioning solo.
 
 ---
 
-## TAREA 1 — Crear el proyecto iOS
+## TAREA 0 — Ponerte al día con el repo (hacelo SIEMPRE, antes que nada)
 
 ```bash
 cd <ruta>/5_Paw
+git checkout main
+git pull origin main
+git log --oneline -1          # anotá este commit: va en el reporte final
+```
+
+**Compilá desde `main`.** Es la rama de trabajo; `production` es solo el espejo de lo
+desplegado.
+
+### Pero mirá que `production` esté al día, y entendé por qué
+
+Paw carga la web **en vivo** (`server.url`), así que el `.ipa` no lleva el código adentro:
+muestra lo que sirva `https://paw.elevateapp.co`, que es el deploy de la rama
+**`production`**. O sea:
+
+| Rama | Qué define |
+|---|---|
+| `main` | el proyecto nativo que compilás (`ios/`, `Info.plist`, entitlements) |
+| **`production`** | **lo que el usuario y el revisor de Apple van a ver** |
+
+```bash
+git fetch origin production
+git log --oneline origin/production..origin/main
+```
+
+- **Sin salida** → `production` está al día ✅
+- **Con commits listados** → hay cosas en `main` que **no están en producción**. Fijate si
+  alguna toca la app; si toca, avisá antes de compilar. No promuevas vos: eso va por un PR
+  `main → production`.
+
+> ⚠️ **Lo crítico:** la ruta `apple-app-site-association` (universal links) tiene que estar
+> **desplegada en producción** antes de que compiles. Si no, el login con Google y Apple
+> deja al usuario en Safari y la sesión nunca vuelve — y el `.ipa` se ve perfecto igual.
+>
+> Ya está desplegada (2026-12-02), pero **verificalo igual**, son 2 segundos:
+> ```bash
+> curl -sI https://paw.elevateapp.co/.well-known/apple-app-site-association
+> # esperado: 200 · Content-Type: application/json · SIN cabecera Location
+> ```
+> Si eso no da 200, **pará y avisá**. No compiles.
+
+---
+
+## TAREA 1 — Crear el proyecto iOS
+
+```bash
 npm install
 npx cap add ios
 npx cap sync ios
@@ -380,6 +425,9 @@ Dominio dentro del .ipa:
 Subido a App Store Connect: sí/no + hora
 Validación de Apple (errores/warnings):
 
+- [ ] `git pull origin main` hecho antes de empezar
+- [ ] verificado que `production` no quedo atras de `main`
+- [ ] la URL del apple-app-site-association da 200 en produccion
 - [ ] proyecto iOS creado con `cap add ios` en Mac
 - [ ] bundle com.elevate.paw, versión 1.0, build 1
 - [ ] TARGETED_DEVICE_FAMILY = 1 (solo iPhone)
