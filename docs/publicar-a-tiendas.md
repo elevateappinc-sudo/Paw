@@ -145,6 +145,10 @@ Las credenciales de revisión van a la bóveda local, **nunca al repo**.
 
 ## 6. iOS
 
+> 📘 **Para ejecutarlo paso a paso (App ID, ficha, envio a revision) ver
+> [`publicar-ios-paso-a-paso.md`](publicar-ios-paso-a-paso.md)** — escrito para que lo
+> haga alguien que no conoce el proyecto. Esta seccion es solo el contexto tecnico.
+
 Sin publicar todavia, y el proyecto `ios/` **no existe en el repo**: hay que crearlo con
 `npx cap add ios` **en una Mac** (desde Windows se rompe el `Package.swift`).
 
