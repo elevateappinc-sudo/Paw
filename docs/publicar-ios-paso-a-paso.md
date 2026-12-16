@@ -161,7 +161,10 @@ Pasale **`handoff-ios-paw.md`**. Resumen de lo que hace:
 
 ```bash
 npx cap add ios      # el proyecto iOS no existe: hay que crearlo
-npx cap sync ios
+
+# Para tienda, SIEMPRE con PAW_STORE_BUILD=1: si el dominio no es produccion el
+# build se cae aca, en vez de generar un .ipa que apunta a QA y se ve perfecto.
+PAW_STORE_BUILD=1 npx cap sync ios
 npx cap open ios
 ```
 
