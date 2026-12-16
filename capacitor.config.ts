@@ -11,6 +11,29 @@ loadEnv({ path: process.env.CAP_ENV_FILE || '.env.capacitor.local' });
 //   Local:          http://<ip-LAN>:3004
 const SERVER_URL = process.env.PAW_NATIVE_SERVER_URL || 'https://paw.elevateapp.co';
 
+// El dominio de PRODUCCION: el unico valido para un build que va a las tiendas.
+const PROD_URL = 'https://paw.elevateapp.co';
+
+// Red de seguridad para builds de tienda.
+//
+// Paw carga la web EN VIVO (server.url), asi que el dominio no se ve en el binario:
+// un .ipa/.aab compilado contra QA se ve perfecto y, aun asi, deja al revisor de Apple
+// (o al usuario) dentro del entorno de pruebas. El .env.capacitor.local esta gitignored,
+// o sea que cada maquina tiene el suyo y nadie puede arreglarlo por PR: por eso la
+// verificacion vive aca, en el codigo versionado.
+//
+// Para un build de tienda, exporta PAW_STORE_BUILD=1 y el build se cae si el dominio
+// no es produccion, en vez de salir mal y parecer bien.
+if (process.env.PAW_STORE_BUILD === '1' && SERVER_URL !== PROD_URL) {
+  throw new Error(
+    `[capacitor.config] Build de tienda apuntando a un dominio que NO es produccion.\n` +
+      `  esperado: ${PROD_URL}\n` +
+      `  recibido: ${SERVER_URL}\n` +
+      `  Arreglo: quita PAW_NATIVE_SERVER_URL de .env.capacitor.local (el default ya es\n` +
+      `  produccion) o ponle ${PROD_URL}.`,
+  );
+}
+
 const config: CapacitorConfig = {
   appId: 'com.elevate.paw',
   appName: 'Paw',

@@ -116,9 +116,23 @@ git log --oneline origin/production..origin/main
 ```bash
 npm install
 npx cap add ios
-npx cap sync ios
+
+# PAW_STORE_BUILD=1 es la red de seguridad: si el dominio no es produccion, el
+# build se CAE aca mismo en vez de salir mal y parecer bien. Usalo SIEMPRE que
+# el .ipa vaya a App Store.
+PAW_STORE_BUILD=1 npx cap sync ios
+
 npx cap open ios
 ```
+
+> **Por que esa variable.** Paw carga la web en vivo (`server.url`), asi que el dominio
+> no se ve en el binario: un `.ipa` compilado contra QA se ve perfecto y aun asi deja al
+> revisor de Apple dentro del entorno de pruebas. Y como `.env.capacitor.local` esta
+> gitignored, cada maquina tiene el suyo: nadie puede arreglarlo por PR. La verificacion
+> vive en `capacitor.config.ts`, que si esta versionado.
+>
+> Si el build se cae con ese error, **no lo saltes**: quita `PAW_NATIVE_SERVER_URL` de tu
+> `.env.capacitor.local` (el default ya es produccion) o ponle el dominio de PROD.
 
 > ⚠️ **Solo en Mac.** Desde Windows `cap sync` rompe el `Package.swift`.
 > Capacitor 8 usa **Swift Package Manager**, no CocoaPods: no corras `pod install`.
@@ -429,6 +443,7 @@ Validación de Apple (errores/warnings):
 - [ ] verificado que `production` no quedo atras de `main`
 - [ ] la URL del apple-app-site-association da 200 en produccion
 - [ ] proyecto iOS creado con `cap add ios` en Mac
+- [ ] `cap sync` corrido con `PAW_STORE_BUILD=1` (sin que se cayera)
 - [ ] bundle com.elevate.paw, versión 1.0, build 1
 - [ ] TARGETED_DEVICE_FAMILY = 1 (solo iPhone)
 - [ ] las 3 capabilities (Associated Domains, Sign in with Apple, Push)
