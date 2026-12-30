@@ -11,11 +11,13 @@ import type { NearbyLostPet } from "@/types/db";
 import { LostPetCard } from "./LostPetCard";
 import { SightingSheet } from "./SightingSheet";
 import { LostModeRoot, ReportFab } from "./LostMode";
+import { ReportSheet, type ReportTarget } from "@/components/moderacion/ReportSheet";
 
 export function NearbyLostList() {
   const reduce = useReducedMotion();
   const geo = useGeolocation(true);
   const [items, setItems] = useState<NearbyLostPet[]>([]);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sighting, setSighting] = useState<NearbyLostPet | null>(null);
@@ -75,13 +77,18 @@ export function NearbyLostList() {
         <motion.div variants={reduce ? undefined : stagger()} initial="hidden" animate="show" className="flex flex-col gap-3 px-4">
           {items.map((it) => (
             <motion.div key={it.id} variants={reduce ? undefined : fadeUp}>
-              <LostPetCard item={it} onSighting={setSighting} />
+              <LostPetCard
+                item={it}
+                onSighting={setSighting}
+                onReport={(a) => setReportTarget({ contentType: "lost_pet_alert", contentId: a.id, label: `la alerta de ${a.pet_name}` })}
+              />
             </motion.div>
           ))}
         </motion.div>
       )}
 
       <SightingSheet alertId={sighting?.id ?? null} petName={sighting?.pet_name ?? "la mascota"} onClose={() => setSighting(null)} />
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} onDone={load} />
       <ReportFab />
     </PullToRefresh>
     </LostModeRoot>
