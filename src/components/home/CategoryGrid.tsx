@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { CalendarDays } from "lucide-react";
 import { HomeSectionHeader } from "./HomeSectionHeader";
-import { PetDaycare, PetGrooming, PetHealth, PetShop, PetTraining, PetWalk } from "@/components/icons/pet";
+import { PetDaycare, PetEmergency, PetGrooming, PetHealth, PetShop, PetTraining, PetWalk } from "@/components/icons/pet";
 
 interface Category {
   label: string;
@@ -11,7 +11,13 @@ interface Category {
   icon: LucideIcon;
 }
 
-/** Urgencias no va aquí: el botón SOS ya está siempre visible arriba */
+/**
+ * Accesos del Inicio. "Perdidas" es el único punto de entrada a /perdida desde
+ * la navegación: ninguna pestaña de la barra inferior la cubre, y el Inicio no
+ * monta el botón SOS (PageHeader lo activa solo dentro de salud y emergencia).
+ * Sin este acceso la sección de mascotas perdidas queda inalcanzable, junto con
+ * los mecanismos de denuncia y bloqueo que exige la App Store (Guideline 1.2).
+ */
 const CATEGORIES: Category[] = [
   { label: "Vet", href: "/explorar?cat=veterinaria", icon: PetHealth },
   { label: "Estética", href: "/explorar?cat=peluqueria", icon: PetGrooming },
@@ -19,6 +25,7 @@ const CATEGORIES: Category[] = [
   { label: "Paseo", href: "/explorar?cat=paseador", icon: PetWalk },
   { label: "Guardería", href: "/explorar?cat=guarderia", icon: PetDaycare },
   { label: "Entreno", href: "/explorar?cat=entrenador", icon: PetTraining },
+  { label: "Perdidas", href: "/perdida", icon: PetEmergency },
   { label: "Eventos", href: "/eventos", icon: CalendarDays },
 ];
 
