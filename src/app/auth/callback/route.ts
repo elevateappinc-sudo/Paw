@@ -1,12 +1,17 @@
 import { createServerClient } from '@supabase/ssr'
+import type { EmailOtpType } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
+  // Confirmación de correo y recuperación de contraseña llegan como
+  // token_hash + type, no como code (que es el del OAuth).
+  const tokenHash = searchParams.get('token_hash')
+  const type = searchParams.get('type') as EmailOtpType | null
 
-  if (code) {
+  if (code || (tokenHash && type)) {
     const cookieStore = await cookies()
 
     const supabase = createServerClient(
@@ -30,12 +35,22 @@ export async function GET(request: Request) {
       }
     )
 
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { error } = code
+      ? await supabase.auth.exchangeCodeForSession(code)
+      : await supabase.auth.verifyOtp({ type: type!, token_hash: tokenHash! })
 
     if (error) {
-      // Redirect to login with error indicator
-      return NextResponse.redirect(`${origin}/login?auth_error=oauth_failed`)
+      const motivo = code ? 'oauth_failed' : 'enlace_invalido'
+      return NextResponse.redirect(`${origin}/login?auth_error=${motivo}`)
     }
+
+    // La app todavía no tiene pantalla de "nueva contraseña": tras verificar
+    // el enlace de recuperación la sesión ya está abierta, así que se lleva al
+    // usuario a sus ajustes, donde puede cambiarla.
+    if (type === 'recovery') {
+      return NextResponse.redirect(`${origin}/settings`)
+    }
+    return NextResponse.redirect(`${origin}/home`)
   }
 
   return NextResponse.redirect(`${origin}/`)

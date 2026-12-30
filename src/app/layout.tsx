@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import { PetsLoader } from "@/components/auth/PetsLoader";
 import { AppShell } from "@/components/layout/AppShell";
+import { NativeViewportInit } from "@/components/layout/NativeViewportInit";
 import { ThemeInit } from "@/components/settings/ThemeInit";
 import { NativePushInit } from "@/components/notifications/NativePushInit";
 import { DeepLinkHandler } from "@/components/auth/DeepLinkHandler";
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AuthProvider>
           <ToastProvider>
             <ThemeInit />
+            <NativeViewportInit />
             <NativePushInit />
             <DeepLinkHandler />
             <PetsLoader />

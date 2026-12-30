@@ -1,12 +1,12 @@
 "use client";
-import { Phone, Eye, PawPrint, MapPin, Clock } from "lucide-react";
-import { Button, Card, Tag } from "@/components/ui";
+import { Phone, Eye, PawPrint, MapPin, Clock, Flag } from "lucide-react";
+import { Button, Card, IconButton, Tag } from "@/components/ui";
 import { distanceLabel } from "@/lib/api/businesses";
 import { relativeTime } from "@/lib/relativeTime";
 import { formatCurrency } from "@/lib/utils";
 import type { NearbyLostPet } from "@/types/db";
 
-export function LostPetCard({ item, onSighting }: { item: NearbyLostPet; onSighting: (item: NearbyLostPet) => void }) {
+export function LostPetCard({ item, onSighting, onReport }: { item: NearbyLostPet; onSighting: (item: NearbyLostPet) => void; onReport?: (item: NearbyLostPet) => void }) {
   return (
     <Card padded={false} className="overflow-hidden">
       <div className="flex gap-3 p-4">
@@ -24,7 +24,18 @@ export function LostPetCard({ item, onSighting }: { item: NearbyLostPet; onSight
               <div className="truncate font-semibold text-subtitle leading-tight text-text">{item.pet_name}</div>
               <div className="truncate text-small text-text-secondary">{item.breed ?? "Sin raza registrada"}</div>
             </div>
-            {item.reward ? <Tag tone="warn" size="xs">Recompensa {formatCurrency(Number(item.reward))}</Tag> : null}
+            <div className="flex shrink-0 items-center gap-1">
+              {item.reward ? <Tag tone="warn" size="xs">Recompensa {formatCurrency(Number(item.reward))}</Tag> : null}
+              {onReport && (
+                <IconButton
+                  label={`Denunciar la alerta de ${item.pet_name}`}
+                  tone="plain"
+                  onClick={() => onReport(item)}
+                >
+                  <Flag size={16} aria-hidden="true" />
+                </IconButton>
+              )}
+            </div>
           </div>
           <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small text-text-secondary">
             <span className="inline-flex items-center gap-1"><Clock size={14} aria-hidden="true" /> {relativeTime(item.last_seen_at)}</span>

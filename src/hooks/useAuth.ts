@@ -51,6 +51,10 @@ export function useAuth() {
         password,
         options: {
           data: { full_name: displayName },
+          // Mismo destino que el OAuth: /auth/callback es la ruta que el
+          // App Link de Android y el Universal Link de iOS interceptan, así
+          // que al confirmar el correo se abre la app y no el navegador.
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       });
 

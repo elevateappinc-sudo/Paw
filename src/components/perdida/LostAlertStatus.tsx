@@ -1,9 +1,9 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Share2, PartyPopper, XCircle, Eye, MapPin, Check, Printer, Megaphone } from "lucide-react";
-import { Button, Card, CardHeader, EmptyState, PageHeader, Skeleton, Tag, showToast } from "@/components/ui";
+import { Share2, PartyPopper, XCircle, Eye, MapPin, Check, Printer, Megaphone, Flag } from "lucide-react";
+import { Button, Card, CardHeader, EmptyState, IconButton, PageHeader, Skeleton, Tag, showToast } from "@/components/ui";
 import { ensureEmergencyToken, resolveLostAlert } from "@/lib/api/lostPets";
 import { fetchPet } from "@/lib/api/pets";
 import { useAuthContext } from "@/contexts/AuthContext";
@@ -13,6 +13,8 @@ import { pop } from "@/lib/motion";
 import { shareOrCopy } from "@/components/sos/sosData";
 import type { LostPetAlert, PetRow } from "@/types/db";
 import { buildPosterText, fetchAlert, fetchSightings, radiusKm, type Sighting } from "./lostData";
+import { ReportSheet, type ReportTarget } from "@/components/moderacion/ReportSheet";
+import { fetchBlockedIds } from "@/lib/api/moderation";
 import { LostElapsedBanner, LostModeRoot } from "./LostMode";
 
 const STATUS_TAG: Record<LostPetAlert["status"], { tone: "danger" | "ok" | "neutral"; label: string }> = {
@@ -28,6 +30,8 @@ export function LostAlertStatus({ alertId }: { alertId: string }) {
   const [alert, setAlert] = useState<LostPetAlert | null>(null);
   const [pet, setPet] = useState<PetRow | null>(null);
   const [sightings, setSightings] = useState<Sighting[]>([]);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -44,15 +48,26 @@ export function LostAlertStatus({ alertId }: { alertId: string }) {
         return;
       }
       setAlert(a);
-      const [p, s] = await Promise.all([fetchPet(a.pet_id).catch(() => null), fetchSightings(a.id).catch(() => [] as Sighting[])]);
+      const [p, s, blocked] = await Promise.all([
+        fetchPet(a.pet_id).catch(() => null),
+        fetchSightings(a.id).catch(() => [] as Sighting[]),
+        user ? fetchBlockedIds(user.id).catch(() => [] as string[]) : Promise.resolve([] as string[]),
+      ]);
       setPet(p);
       setSightings(s);
+      setBlockedIds(blocked);
     } catch (e) {
       setError(isMissingSchema(e) ? "Las alertas aún no están disponibles." : "No pudimos cargar la alerta.");
     } finally {
       setLoading(false);
     }
-  }, [alertId]);
+  }, [alertId, user]);
+
+  // Un usuario bloqueado deja de verse en los avistamientos.
+  const visibleSightings = useMemo(
+    () => (blockedIds.length ? sightings.filter((s) => !s.user_id || !blockedIds.includes(s.user_id)) : sightings),
+    [sightings, blockedIds],
+  );
 
   useEffect(() => {
     void load();
@@ -189,12 +204,12 @@ export function LostAlertStatus({ alertId }: { alertId: string }) {
         </Card>
 
         <Card padded={false}>
-          <CardHeader title="Avistamientos" subtitle={sightings.length ? `${sightings.length} aviso${sightings.length === 1 ? "" : "s"}` : "Aún nadie la ha visto"} className="px-4 pt-4 mb-0" />
-          {sightings.length === 0 ? (
+          <CardHeader title="Avistamientos" subtitle={visibleSightings.length ? `${visibleSightings.length} aviso${visibleSightings.length === 1 ? "" : "s"}` : "Aún nadie la ha visto"} className="px-4 pt-4 mb-0" />
+          {visibleSightings.length === 0 ? (
             <p className="px-4 pb-4 pt-2 text-body text-text-secondary">Cuando alguien toque “La vi” aparecerá aquí con su mensaje y ubicación.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-border">
-              {sightings.map((s) => (
+              {visibleSightings.map((s) => (
                 <li key={s.id} className="flex gap-3 px-4 py-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-info-soft text-info-text"><Eye size={18} aria-hidden="true" /></span>
                   <div className="min-w-0 flex-1">
@@ -206,6 +221,13 @@ export function LostAlertStatus({ alertId }: { alertId: string }) {
                       </a>
                     )}
                   </div>
+                  <IconButton
+                    label="Denunciar este avistamiento"
+                    tone="plain"
+                    onClick={() => setReportTarget({ contentType: "lost_pet_sighting", contentId: s.id, authorId: s.user_id, label: "este avistamiento" })}
+                  >
+                    <Flag size={16} aria-hidden="true" />
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -263,6 +285,8 @@ export function LostAlertStatus({ alertId }: { alertId: string }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
     </>
   );
 
