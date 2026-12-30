@@ -14,17 +14,18 @@ export default async function HomePage() {
 
   // Sin filtrar por user_id: la RLS cuenta las propias y las compartidas contigo
   const { count } = await supabase.from("pets").select("id", { count: "exact", head: true });
+
+  const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string };
+  const displayName = meta.full_name || meta.name || user.email?.split("@")[0] || "Tú";
+
   // Suspense: HomeScreen y HomeEmpty leen ?registrar=1 (FAB "Registrar") con useSearchParams
   if (!count) {
     return (
       <Suspense fallback={null}>
-        <HomeEmpty />
+        <HomeEmpty userName={displayName} userAvatarUrl={meta.avatar_url ?? null} />
       </Suspense>
     );
   }
-
-  const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string; avatar_url?: string };
-  const displayName = meta.full_name || meta.name || user.email?.split("@")[0] || "Tú";
 
   return (
     <Suspense fallback={<HomeSkeleton />}>

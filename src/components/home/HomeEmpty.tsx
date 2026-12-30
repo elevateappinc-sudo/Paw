@@ -1,16 +1,24 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PageHeader, EmptyState, Button } from "@/components/ui";
+import { EmptyState, Button } from "@/components/ui";
 import { RegistrarSheet } from "./RegistrarSheet";
+import { HomeHeader } from "./HomeHeader";
 
-/** Inicio sin mascotas: una sola acción fuerte. SOS arriba a la derecha (PageHeader). */
-export function HomeEmpty() {
+/**
+ * Inicio sin mascotas: una sola acción fuerte.
+ *
+ * Usa la misma cabecera que el Inicio con mascotas para que el acceso a la
+ * cuenta (cerrar sesión, eliminar cuenta) exista desde el primer momento:
+ * antes esta pantalla montaba un PageHeader sin acciones y un usuario recién
+ * registrado se quedaba sin forma de llegar a sus ajustes.
+ */
+export function HomeEmpty({ userName, userAvatarUrl }: { userName: string; userAvatarUrl: string | null }) {
   const router = useRouter();
   const params = useSearchParams();
   return (
     <div className="flex min-h-dvh flex-col">
-      <PageHeader eyebrow="Bienvenido a Paw" title="Hola" />
+      <HomeHeader userName={userName} userAvatarUrl={userAvatarUrl} />
       <div className="flex flex-1 items-center justify-center px-4">
         <EmptyState
           title="Aún no tienes mascotas"
