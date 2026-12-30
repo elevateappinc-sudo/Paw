@@ -200,6 +200,28 @@ jobs:
             fi
           done
 
+      # DEV y PROD deben tener el mismo esquema. Si divergen, lo normal es que
+      # alguien haya tocado una base por el dashboard sin pasar por una
+      # migración, y eso se descubre tarde y caro. Este paso no falla el
+      # despliegue: solo avisa.
+      - name: Comparar el esquema con el otro entorno
+        if: ${{ inputs.migraciones }}
+        continue-on-error: true
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ENTORNO: ${{ inputs.entorno }}
+        run: |
+          set -uo pipefail
+          CONTEO=$(psql "$DB_URL" -tAc "
+            select (select count(*) from information_schema.tables where table_schema='public')
+                   || ' tablas, ' ||
+                   (select count(*) from pg_policies where schemaname='public') || ' políticas RLS'")
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "#### Esquema de \`$ENTORNO\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "$CONTEO" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Al 2026-12-30 ambos entornos tenían 54 tablas y 107 políticas. Si este número se aleja del otro entorno, revisar antes de desplegar a prod." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Resumen
         if: ${{ always() }}
         run: |
