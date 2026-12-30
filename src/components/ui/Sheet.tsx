@@ -31,6 +31,17 @@ export function Sheet({ open, onClose, title, subtitle, children, maxHeight = "8
   const triggerRef = useRef<HTMLElement | null>(null);
   const reduce = useReducedMotion();
 
+  // onClose casi siempre llega como función inline, así que cambia de identidad
+  // en cada render del componente padre. Guardarla en un ref deja que el efecto
+  // de abajo dependa solo de `open`: antes se reejecutaba con cada pulsación de
+  // tecla y su limpieza devolvía el foco al disparador, cerrando el teclado en
+  // iOS a la primera letra (se veía al escribir ELIMINAR en Ajustes > Eliminar
+  // cuenta, y en cualquier hoja con un campo de texto).
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
     triggerRef.current = document.activeElement as HTMLElement;
@@ -43,7 +54,7 @@ export function Sheet({ open, onClose, title, subtitle, children, maxHeight = "8
       first?.focus();
     });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
@@ -52,7 +63,7 @@ export function Sheet({ open, onClose, title, subtitle, children, maxHeight = "8
       document.body.style.overflow = prev;
       triggerRef.current?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (typeof document === "undefined") return null;
 
