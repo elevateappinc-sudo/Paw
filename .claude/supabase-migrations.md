@@ -19,19 +19,39 @@ en Gym-Infra; acá no). Las migraciones son **secuenciales y numeradas por fecha
 2. SQL idempotente donde se pueda (`create ... if not exists`, `drop ... if exists`).
 3. Si toca RLS, incluir las políticas en la misma migración.
 
-## Aplicar — método recomendado (Supabase CLI)
+## Aplicar — método recomendado (workflow de GitHub)
+
+Actions → **Desplegar a Supabase** → *Run workflow*, eligiendo `entorno` (`dev` o `prod`)
+y dejando `migraciones` en true. Aplica solo lo pendiente y deja el detalle en el resumen
+de la corrida.
+
+Es manual a propósito: un despliegue a PROD se dispara cuando alguien lo decide, no al
+mergear.
+
+### ⚠️ `supabase db push` NO funciona en Paw
+
+El historial está desalineado: los archivos del repo se nombran `20261110002` (9 dígitos)
+y la tabla `supabase_migrations.schema_migrations` guarda timestamps de 14
+(`20261111030458`). Para el CLI **ninguna** de las 28 figura como aplicada, así que un
+`db push` intentaría reaplicarlas todas sobre una base que ya tiene el esquema — y cuatro
+no son idempotentes (`base_schema`, `rls`, `modules`, `delete_triggers`): falla.
+
+Por eso el workflow lleva **su propio registro** en `public.applied_migrations` y aplica
+solo lo que falta, cada archivo en su transacción. DEV y PROD quedaron sellados con las 28
+el 2026-12-30.
+
+## Aplicar — a mano (una migración suelta)
 
 ```bash
-# DEV
-npx supabase link --project-ref qomzldpywoapcusavxqw
-npx supabase db push
-
-# PROD (después de validar en DEV)
-npx supabase link --project-ref xqjecrcpkngguokbywex
-npx supabase db push
+psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction \
+  -c "\i supabase/migrations/<archivo>.sql" \
+  -c "insert into public.applied_migrations (filename) values ('<archivo>.sql')"
 ```
 
-Requiere `SUPABASE_ACCESS_TOKEN` (`sbp_...`) con alcance al proyecto, o `npx supabase login`.
+El `insert` importa: sin él el workflow la daría por pendiente y la reaplicaría.
+
+Las cadenas de conexión están en la bóveda local (`D:\3_ELEVATE\.credentials\paw\db.env`).
+El host del pooler es `aws-1-ca-central-1.pooler.supabase.com:5432` (no `aws-0`).
 
 ## Aplicar — método alterno (admin API, por si falla el CLI)
 
