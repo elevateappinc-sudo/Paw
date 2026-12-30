@@ -30,15 +30,42 @@ mergear.
 
 ### ⚠️ `supabase db push` NO funciona en Paw
 
-El historial está desalineado: los archivos del repo se nombran `20261110002` (9 dígitos)
-y la tabla `supabase_migrations.schema_migrations` guarda timestamps de 14
-(`20261111030458`). Para el CLI **ninguna** de las 28 figura como aplicada, así que un
-`db push` intentaría reaplicarlas todas sobre una base que ya tiene el esquema — y cuatro
-no son idempotentes (`base_schema`, `rls`, `modules`, `delete_triggers`): falla.
+El historial del CLI y los archivos del repo usan numeraciones distintas, y **no coincide
+ni una sola de las 28** (medido el 2026-12-30):
 
-Por eso el workflow lleva **su propio registro** en `public.applied_migrations` y aplica
-solo lo que falta, cada archivo en su transacción. DEV y PROD quedaron sellados con las 28
-el 2026-12-30.
+| | Ejemplo |
+|---|---|
+| Archivos del repo | `20260322001`, `20261110002` (9 dígitos) |
+| `supabase_migrations.schema_migrations` | `20261008184454` (timestamp de 14) |
+
+Las versiones remotas son timestamps reales de cuando cada cambio se aplicó **por el
+dashboard**, con su SQL guardado en la columna `statements`. Nunca salieron de los archivos
+del repo, así que el CLI no tiene cómo emparejarlas.
+
+Para el CLI, entonces, **ninguna** figura como aplicada: un `db push` intentaría correr las
+28 sobre una base que ya tiene el esquema, y cuatro no son idempotentes (`base_schema`,
+`rls`, `modules`, `delete_triggers`). Falla.
+
+**DEV y PROD además tienen historiales distintos entre sí** (28 filas contra 25, con
+timestamps que no se cruzan): cada base se construyó por su lado.
+
+#### Por qué no se "arregla" reescribiendo el historial
+
+Se podría borrar `schema_migrations` y rellenarla con los nombres del repo. No se hizo, y
+conviene no hacerlo:
+
+- Esas 28 filas son el **único registro** de qué SQL se aplicó por dashboard y cuándo.
+  Borrarlas pierde información que no está en ningún otro lado.
+- No haría falta para nada: el esquema real **ya coincide** entre entornos — 54 tablas y
+  107 políticas RLS en ambos (verificado el 2026-12-30).
+- `supabase db push` seguiría sin ser el camino, porque el repo tampoco refleja esas 28.
+
+En vez de eso se dejó un registro propio, `public.applied_migrations`, que sí usa los
+nombres de archivo del repo y es el que consulta el workflow. Las dos tablas conviven:
+la vieja como historial de lo aplicado por dashboard, la nueva como control de despliegue.
+
+Hay un respaldo del historial viejo (DEV y PROD) en la bóveda local, en
+`.credentials/paw/backups/`.
 
 ## Aplicar — a mano (una migración suelta)
 
