@@ -1,0 +1,207 @@
+name: Desplegar a Supabase (migraciones + edge functions)
+
+# Manual a propósito: un despliegue a PROD se dispara cuando alguien lo decide,
+# no cuando se mergea algo. Vercel ya publica la web sola al mergear a production.
+on:
+  workflow_dispatch:
+    inputs:
+      entorno:
+        description: "A qué proyecto desplegar"
+        required: true
+        type: choice
+        default: dev
+        options: [dev, prod]
+      migraciones:
+        description: "Aplicar migraciones pendientes"
+        required: true
+        type: boolean
+        default: true
+      funciones:
+        description: "Desplegar edge functions"
+        required: true
+        type: boolean
+        default: false
+      solo_estas_funciones:
+        description: "Opcional: slugs separados por espacio. Vacío = todas."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Un despliegue a la vez por entorno: dos corriendo juntos pueden dejar el
+# esquema a medias.
+concurrency:
+  group: deploy-${{ inputs.entorno }}
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    name: "Desplegar a ${{ inputs.entorno }}"
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.entorno }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # Versión fijada a propósito. Con "latest" el CLI se actualiza solo y un
+          # cambio de comportamiento rompe el despliegue sin que nadie toque nada.
+          # Para subirla: cambiar aquí, correr el workflow y confirmar que queda verde.
+          version: 2.75.0
+
+      - name: Resolver el proyecto
+        id: proyecto
+        env:
+          ENTORNO: ${{ inputs.entorno }}
+          REF_DEV: ${{ secrets.SUPABASE_PROJECT_REF_DEV }}
+          REF_PROD: ${{ secrets.SUPABASE_PROJECT_REF_PROD }}
+        run: |
+          set -euo pipefail
+          if [ "$ENTORNO" = "prod" ]; then REF="$REF_PROD"; else REF="$REF_DEV"; fi
+          if [ -z "$REF" ]; then
+            echo "::error::Falta el secreto con el project ref de $ENTORNO."
+            exit 1
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "### Despliegue a \`$ENTORNO\` (\`$REF\`)" >> "$GITHUB_STEP_SUMMARY"
+
+      # ── Migraciones ────────────────────────────────────────────────────────
+      #
+      # NO se usa `supabase db push`. El historial de migraciones de Paw no
+      # coincide con el remoto: los archivos del repo se nombran 20261110002
+      # (9 dígitos) y la tabla schema_migrations guarda timestamps de 14
+      # (20261111030458). Para el CLI ninguna figura como aplicada, así que un
+      # push intentaría reaplicar las 28 sobre una base que ya tiene el esquema.
+      #
+      # En vez de eso llevamos nuestro propio registro en `public.applied_migrations`
+      # y aplicamos solo lo que falte, cada archivo en su transacción.
+      - name: Aplicar migraciones pendientes
+        if: ${{ inputs.migraciones }}
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DB_URL:-}" ]; then
+            echo "::error::Falta el secreto SUPABASE_DB_URL del entorno."
+            exit 1
+          fi
+
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -q <<'SQL'
+          create table if not exists public.applied_migrations (
+            filename    text primary key,
+            applied_at  timestamptz not null default now()
+          );
+          comment on table public.applied_migrations is
+            'Registro propio de migraciones aplicadas. El historial de supabase_migrations no sirve para Paw: usa otro formato de version.';
+          SQL
+
+          # Sellado inicial. La primera vez que corre esto, el registro está
+          # vacío pero la base YA tiene el esquema de las migraciones viejas, y
+          # cuatro de ellas no son idempotentes (base_schema, rls, modules,
+          # delete_triggers): reaplicarlas falla. Si la tabla `pets` ya existe,
+          # damos por aplicadas todas las migraciones anteriores a la primera
+          # que este mecanismo gestionó.
+          CORTE="20261230001_content_moderation.sql"
+          vacio=$(psql "$DB_URL" -tAc "select count(*) from public.applied_migrations")
+          existe_esquema=$(psql "$DB_URL" -tAc \
+            "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='pets'")
+
+          if [ "$vacio" = "0" ] && [ "$existe_esquema" = "1" ]; then
+            echo "Primera corrida sobre una base existente: sellando las migraciones previas."
+            for archivo in $(ls supabase/migrations/*.sql | sort); do
+              nombre="$(basename "$archivo")"
+              [ "$nombre" = "$CORTE" ] && break
+              psql "$DB_URL" -q -c \
+                "insert into public.applied_migrations (filename) values ('$nombre') on conflict do nothing"
+            done
+            # content_moderation ya se aplicó a mano en DEV y PROD el 2026-12-30.
+            ya_moderacion=$(psql "$DB_URL" -tAc \
+              "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relname='content_reports'")
+            if [ "$ya_moderacion" = "1" ]; then
+              psql "$DB_URL" -q -c \
+                "insert into public.applied_migrations (filename) values ('$CORTE') on conflict do nothing"
+            fi
+          fi
+
+          aplicadas=0
+          saltadas=0
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "#### Migraciones" >> "$GITHUB_STEP_SUMMARY"
+
+          for archivo in $(ls supabase/migrations/*.sql 2>/dev/null | sort); do
+            nombre="$(basename "$archivo")"
+            ya=$(psql "$DB_URL" -tAc \
+              "select 1 from public.applied_migrations where filename = '$nombre'")
+            if [ "$ya" = "1" ]; then
+              saltadas=$((saltadas + 1))
+              continue
+            fi
+
+            echo "Aplicando $nombre..."
+            # --single-transaction: si el archivo falla a la mitad, no queda nada
+            # a medio aplicar. El registro entra en la misma transacción.
+            psql "$DB_URL" -v ON_ERROR_STOP=1 --single-transaction \
+              -c "\\i $archivo" \
+              -c "insert into public.applied_migrations (filename) values ('$nombre')"
+
+            aplicadas=$((aplicadas + 1))
+            echo "- \`$nombre\` ✅" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          if [ "$aplicadas" -eq 0 ]; then
+            echo "- Sin migraciones pendientes ($saltadas ya aplicadas)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**$aplicadas aplicadas**, $saltadas ya estaban." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # ── Edge functions ─────────────────────────────────────────────────────
+      #
+      # La fuente es el REPO, no DEV. En Gym el deploy baja el código de DEV
+      # porque allá el repo dejó de reflejar lo desplegado; en Paw las 10
+      # funciones del repo coinciden con las 10 de DEV y las 10 de PROD
+      # (verificado el 2026-12-30), así que el repo sigue siendo la verdad y
+      # conviene que siga siéndolo: lo que se revisa en un PR es lo que corre.
+      - name: Desplegar edge functions
+        if: ${{ inputs.funciones }}
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ steps.proyecto.outputs.ref }}
+          SOLO: ${{ inputs.solo_estas_funciones }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "${SOLO// /}" ]; then
+            SLUGS="$SOLO"
+          else
+            SLUGS=$(ls -d supabase/functions/*/ 2>/dev/null | xargs -n1 basename | grep -v '^_' | sort)
+          fi
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "#### Edge functions" >> "$GITHUB_STEP_SUMMARY"
+
+          for slug in $SLUGS; do
+            if [ ! -d "supabase/functions/$slug" ]; then
+              echo "::error::No existe supabase/functions/$slug en el repo."
+              exit 1
+            fi
+
+            # auth-email-hook no recibe JWT de usuario: Supabase Auth la invoca
+            # firmada con standardwebhooks. Sin --no-verify-jwt, el gateway la
+            # rechaza antes de que la función llegue a verificar la firma.
+            if [ "$slug" = "auth-email-hook" ]; then
+              supabase functions deploy "$slug" --project-ref "$REF" --no-verify-jwt --use-api
+              echo "- \`$slug\` ✅ (sin verificación de JWT)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              supabase functions deploy "$slug" --project-ref "$REF" --use-api
+              echo "- \`$slug\` ✅" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Resumen
+        if: ${{ always() }}
+        run: |
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> Los secretos de las funciones (RESEND_API_KEY, SEND_EMAIL_HOOK_SECRET) no los toca este workflow: se configuran una vez por proyecto con \`supabase secrets set\`." >> "$GITHUB_STEP_SUMMARY"
