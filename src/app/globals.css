@@ -168,11 +168,17 @@
     color: inherit;
   }
 
-  /* iOS amplía la vista si un campo tiene menos de 16 px */
-  input,
+  /* iOS amplía la vista si un campo tiene menos de 16 px, y al ampliarla
+     desplaza el viewport: aparece scroll horizontal y la barra de pestañas
+     (fixed) se sale de la pantalla. Este bloque está en @layer base, así
+     que cualquier utilidad de Tailwind (text-body = 14 px) lo pisaba por
+     orden de capas. Va con !important para que ninguna clase pueda bajar
+     un campo de 16 px; las casillas y radios quedan fuera porque no
+     disparan el zoom y su tamaño sí es decisión de diseño. */
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
-    font-size: var(--text-input);
+    font-size: var(--text-input) !important;
     line-height: var(--leading-input);
   }
 
