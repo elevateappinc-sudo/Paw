@@ -20,8 +20,19 @@ de verdad (en Gym viven en Gym-Infra; acá no).
 | `autocomplete-missed` | Autocompleta tareas vencidas |
 | `sync-to-gcal` / `sync-from-gcal` | Sincronización con Google Calendar |
 | `renew-gcal-webhooks` | Renueva los webhooks de Google Calendar |
+| `auth-email-hook` | Correos de auth (registro, recuperación, magic link) por Resend, con la marca de Paw |
 
 ## Desplegar
+
+**Lo normal:** Actions → **Desplegar a Supabase** → *Run workflow*, con `funciones` en true.
+Deja `solo_estas_funciones` vacío para todas, o pon los slugs separados por espacio.
+
+La fuente es **el repo**. En Gym el despliegue baja el código de DEV porque allá el repo dejó
+de reflejar lo desplegado; en Paw las 10 funciones del repo coinciden con las de DEV y PROD
+(verificado el 2026-12-30), así que el repo sigue siendo la verdad — y conviene que siga
+siéndolo: lo que se revisa en un PR es lo que corre.
+
+**A mano**, si hace falta:
 
 ```bash
 # DEV primero
@@ -31,12 +42,16 @@ npx supabase functions deploy <funcion> --project-ref qomzldpywoapcusavxqw
 npx supabase functions deploy <funcion> --project-ref xqjecrcpkngguokbywex
 ```
 
-Varias a la vez: repetir el comando por función (o `deploy` sin nombre para todas, con cuidado).
+`auth-email-hook` necesita `--no-verify-jwt`: Supabase Auth la invoca firmada con
+standardwebhooks, sin JWT de usuario. Sin esa bandera el gateway la rechaza antes de que la
+función llegue a verificar la firma. El workflow ya lo contempla.
 
 ## Secrets requeridos (por proyecto)
 
 `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, y las
-claves de Google Calendar / IA según la función. Setear en **cada** entorno:
+claves de Google Calendar / IA según la función. Para `auth-email-hook`: `RESEND_API_KEY` y
+`SEND_EMAIL_HOOK_SECRET` (este último lo genera Supabase al registrar el hook en
+Authentication → Hooks, y es **distinto en cada proyecto**). Setear en **cada** entorno:
 
 ```bash
 npx supabase secrets set VAPID_PRIVATE_KEY=... --project-ref <ref>
