@@ -12,6 +12,11 @@ import { HomeHeader } from "./HomeHeader";
  * cuenta (cerrar sesión, eliminar cuenta) exista desde el primer momento:
  * antes esta pantalla montaba un PageHeader sin acciones y un usuario recién
  * registrado se quedaba sin forma de llegar a sus ajustes.
+ *
+ * El enlace a mascotas perdidas va aquí además del Inicio con mascotas: ayudar
+ * a buscar una mascota ajena no requiere tener una propia, y sin él una cuenta
+ * recién creada no tiene forma de llegar a /perdida (la barra inferior no la
+ * cubre). Va como enlace secundario para no competir con la acción principal.
  */
 export function HomeEmpty({ userName, userAvatarUrl }: { userName: string; userAvatarUrl: string | null }) {
   const router = useRouter();
@@ -29,9 +34,14 @@ export function HomeEmpty({ userName, userAvatarUrl }: { userName: string; userA
             </Button>
           }
           secondary={
-            <Link href="/join" className="inline-flex min-h-11 items-center">
-              Tengo un código de invitación
-            </Link>
+            <span className="flex flex-col items-center gap-1">
+              <Link href="/join" className="inline-flex min-h-11 items-center">
+                Tengo un código de invitación
+              </Link>
+              <Link href="/perdida" className="inline-flex min-h-11 items-center">
+                Ver mascotas perdidas cerca
+              </Link>
+            </span>
           }
         />
       </div>
